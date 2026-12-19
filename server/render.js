@@ -9,6 +9,7 @@ import { writeComposition } from './composition.js';
 import { synthesizeChinese, ensureTtsEnv } from './tts.js';
 import { checkLocalTool } from './tool.js';
 import { ROOT } from './settings.js';
+import { resolveVenvPython } from './python-path.js';
 
 const HF = path.join(ROOT, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs');
 
@@ -125,7 +126,7 @@ function runHyperframesRender(workDir, outFile, onProgress) {
       cwd: workDir,
       env: {
         ...process.env,
-        HYPERFRAMES_PYTHON: process.env.HYPERFRAMES_PYTHON || path.join(ROOT, '.venv', 'bin', 'python'),
+        HYPERFRAMES_PYTHON: process.env.HYPERFRAMES_PYTHON || resolveVenvPython(),
         HYPERFRAMES_TELEMETRY: '0',
       },
       stdio: ['ignore', 'pipe', 'pipe'],

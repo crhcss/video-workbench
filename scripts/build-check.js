@@ -16,6 +16,9 @@ const required = [
   'shared/images.js',
   'public/index.html',
   'public/app.js',
+  'start.bat',
+  'scripts/fetch-tts-models.py',
+  'server/python-path.js',
 ];
 
 let ok = true;

@@ -84,6 +84,7 @@ test('shizi session mark rendered and sent', () => {
     returnUrl: 'http://127.0.0.1:43123/',
   });
   const fake = path.join(ROOT, 'output', 'test-shizi-link-' + id + '.mp4');
+  fs.mkdirSync(path.dirname(fake), { recursive: true });
   fs.writeFileSync(fake, Buffer.alloc(2048, 1));
   const rendered = markRendered(id, {
     jobId: 'job-1',

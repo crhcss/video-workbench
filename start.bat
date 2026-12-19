@@ -7,6 +7,11 @@ set "URL=http://127.0.0.1:%PORT%/"
 set "HEALTH=http://127.0.0.1:%PORT%/api/health"
 set "MISSING="
 set "PYEXE="
+set "HAS_VOLTA="
+set "USE_VOLTA_NODE="
+set "PINNED_NODE=22.24.0"
+set "NODE_RUN=node"
+set "NPM_RUN=npm"
 
 echo ================================================
 echo   动态视频工作台  本机启动
@@ -17,32 +22,14 @@ echo.
 if not exist "%~dp0package.json" goto :nopkg
 if not exist "%~dp0server\index.js" goto :nopkg
 
-where node >nul 2>nul
-if errorlevel 1 goto :nonode
-where npm >nul 2>nul
-if errorlevel 1 goto :nonpm
-
-set "NODEV="
-for /f "delims=" %%v in ('node -v 2^>nul') do set "NODEV=%%v"
-if not defined NODEV goto :nonode
-set "NMAJ="
-set "NMIN="
-for /f "tokens=1,2 delims=." %%a in ("%NODEV:~1%") do (
-  set "NMAJ=%%a"
-  set "NMIN=%%b"
-)
-if not defined NMIN set "NMIN=0"
-set /a "NMAJ=NMAJ+0" 2>nul
-set /a "NMIN=NMIN+0" 2>nul
-if %NMAJ% GTR 22 goto :nodeok
-if %NMAJ% LSS 22 goto :oldnode
-if %NMIN% LSS 19 goto :oldnode
-:nodeok
-echo [1/5] Node.js 已找到：%NODEV%
+call :prepare_volta_path
+call :detect_volta
+goto :resolve_node
+:after_node
 
 if exist "%~dp0node_modules\express\package.json" if exist "%~dp0node_modules\hyperframes\bin\hyperframes.mjs" goto :depsok
 echo [2/5] 还没有安装项目依赖，正在执行 npm install，第一次可能需要几分钟……
-call npm install
+call %NPM_RUN% install
 if errorlevel 1 goto :installfail
 if not exist "%~dp0node_modules\express\package.json" goto :installfail
 echo [2/5] 依赖安装完成
@@ -53,6 +40,7 @@ echo [2/5] 项目依赖已安装
 
 if not exist "%~dp0node_modules\hyperframes\bin\hyperframes.mjs" call :miss_hf
 
+call :ensure_ffmpeg_path
 where ffmpeg >nul 2>nul
 if errorlevel 1 call :miss_ffmpeg
 where ffprobe >nul 2>nul
@@ -118,6 +106,12 @@ set "MISSING=1"
 goto :models
 
 :models
+if exist "%~dp0models\matcha-icefall-zh-baker\model-steps-3.onnx" if exist "%~dp0models\vocos.onnx" goto :modelsok
+if not defined PYEXE goto :modelsmiss
+echo [5/5] 还没有朗读模型，正在下载 Matcha 和 Vocos，第一次可能需要几分钟……
+"%PYEXE%" "%~dp0scripts\fetch-tts-models.py"
+if errorlevel 1 call :miss_models_download
+:modelsok
 if not exist "%~dp0models\matcha-icefall-zh-baker\model-steps-3.onnx" call :miss_matcha
 if not exist "%~dp0models\vocos.onnx" call :miss_vocos
 if defined MISSING goto :missing
@@ -150,7 +144,7 @@ set "VIDEO_WORKBENCH_PYTHON=%PYEXE%"
 set "HYPERFRAMES_PYTHON=%PYEXE%"
 set "HYPERFRAMES_TELEMETRY=0"
 start "" /b powershell -NoProfile -ExecutionPolicy Bypass -Command "$h='%HEALTH%'; $u='%URL%'; for($i=0;$i -lt 120;$i++){ try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $h; if($r.Content -match 'ok'){ Start-Process $u; exit 0 } } catch {}; Start-Sleep -Seconds 1 }; exit 1"
-node server\index.js
+%NODE_RUN% server\index.js
 set "RC=%ERRORLEVEL%"
 echo.
 echo ------------------------------------------------
@@ -165,6 +159,93 @@ echo 动态视频工作台已停止。
 echo 按任意键关闭本窗口。
 pause >nul
 exit /b %RC%
+
+:prepare_volta_path
+if defined VOLTA_HOME if exist "%VOLTA_HOME%\bin\volta.exe" set "PATH=%VOLTA_HOME%\bin;%PATH%"
+if exist "%LOCALAPPDATA%\Volta\bin\volta.exe" set "PATH=%LOCALAPPDATA%\Volta\bin;%PATH%"
+if exist "%USERPROFILE%\.volta\bin\volta.exe" set "PATH=%USERPROFILE%\.volta\bin;%PATH%"
+exit /b 0
+
+:detect_volta
+where volta >nul 2>nul
+if not errorlevel 1 set "HAS_VOLTA=1"
+exit /b 0
+
+:resolve_node
+where node >nul 2>nul
+if errorlevel 1 goto :try_volta_node
+where npm >nul 2>nul
+if errorlevel 1 if defined HAS_VOLTA goto :try_volta_node
+if errorlevel 1 goto :nonpm
+call :read_node_version node
+if not defined NODEV goto :try_volta_node
+call :node_is_new_enough
+if not errorlevel 1 goto :nodeok
+goto :try_volta_node
+
+:try_volta_node
+if not defined HAS_VOLTA goto :nodefail
+echo [1/5] 当前 Node 不满足要求，改用 Volta 临时运行 Node %PINNED_NODE%，不会改你电脑上的默认版本。
+set "USE_VOLTA_NODE=1"
+set "NODE_RUN=volta run --node %PINNED_NODE% --bundled-npm node"
+set "NPM_RUN=volta run --node %PINNED_NODE% --bundled-npm npm"
+call :read_node_version volta
+if not defined NODEV goto :voltafail
+call :node_is_new_enough
+if errorlevel 1 goto :voltafail
+goto :nodeok
+
+:nodeok
+echo [1/5] Node.js 已找到：%NODEV%
+if defined HAS_VOLTA echo         已检测到 Volta。本脚本只在本项目里选用 Node，不会执行 volta install，也不会改全局默认版本。
+goto :after_node
+
+:nodefail
+if not defined NODEV goto :nonode
+goto :oldnode
+
+:read_node_version
+set "NODEV="
+if /i "%~1"=="volta" goto :read_volta_version
+for /f "delims=" %%v in ('node -v 2^>nul') do set "NODEV=%%v"
+exit /b 0
+:read_volta_version
+for /f "delims=" %%v in ('volta run --node %PINNED_NODE% --bundled-npm node -v 2^>nul') do set "NODEV=%%v"
+exit /b 0
+
+:node_is_new_enough
+set "NMAJ="
+set "NMIN="
+if not defined NODEV exit /b 1
+for /f "tokens=1,2 delims=." %%a in ("%NODEV:~1%") do (
+  set "NMAJ=%%a"
+  set "NMIN=%%b"
+)
+if not defined NMIN set "NMIN=0"
+set /a "NMAJ=NMAJ+0" 2>nul
+set /a "NMIN=NMIN+0" 2>nul
+if %NMAJ% GTR 22 exit /b 0
+if %NMAJ% LSS 22 exit /b 1
+if %NMIN% LSS 19 exit /b 1
+exit /b 0
+
+:ensure_ffmpeg_path
+where ffmpeg >nul 2>nul
+if not errorlevel 1 where ffprobe >nul 2>nul
+if not errorlevel 1 exit /b 0
+call :try_ffmpeg_dir "%~dp0tools\ffmpeg\bin"
+call :try_ffmpeg_dir "C:\ffmpeg\bin"
+call :try_ffmpeg_dir "%ProgramFiles%\ffmpeg\bin"
+set "PF86=%ProgramFiles(x86)%"
+if defined PF86 call :try_ffmpeg_dir "%PF86%\ffmpeg\bin"
+call :try_ffmpeg_dir "%LOCALAPPDATA%\Microsoft\WinGet\Links"
+call :try_ffmpeg_dir "%USERPROFILE%\scoop\shims"
+call :try_ffmpeg_dir "%ProgramData%\chocolatey\bin"
+exit /b 0
+
+:try_ffmpeg_dir
+if exist "%~1\ffmpeg.exe" set "PATH=%~1;%PATH%"
+exit /b 0
 
 :find_python
 if exist "%~dp0.venv\Scripts\python.exe" set "PYEXE=%~dp0.venv\Scripts\python.exe"
@@ -209,15 +290,25 @@ echo         .venv\Scripts\python.exe -m pip install sherpa-onnx soundfile numpy
 set "MISSING=1"
 exit /b 0
 
+:modelsmiss
+echo [缺少] 没有找到朗读模型，而且当前没有可用的 Python，所以不能自动下载。
+set "MISSING=1"
+goto :modelsok
+
+:miss_models_download
+echo [缺少] 自动下载朗读模型没有成功。请检查网络后重新双击 start.bat。
+set "MISSING=1"
+exit /b 0
+
 :miss_matcha
 echo [缺少] 没有找到中文朗读模型：models\matcha-icefall-zh-baker\model-steps-3.onnx
-echo         请把 matcha-icefall-zh-baker 模型文件夹放到项目的 models 目录下。
+echo         请检查网络后重新双击 start.bat，脚本会尝试自动下载。
 set "MISSING=1"
 exit /b 0
 
 :miss_vocos
 echo [缺少] 没有找到中文朗读声码器模型：models\vocos.onnx
-echo         请把 vocos.onnx 放到项目的 models 目录下。
+echo         请检查网络后重新双击 start.bat，脚本会尝试自动下载。
 set "MISSING=1"
 exit /b 0
 
@@ -235,18 +326,31 @@ goto :fail
 :nonode
 echo [启动失败] 没有找到 Node.js。
 echo 动态视频工作台需要 Node.js 22.19 或更新版本。
-echo 请到 https://nodejs.org 下载并安装 Node.js LTS，安装时保持默认选项，这样会自动加入 PATH。
+echo 如果已经安装 Volta，请确认 Volta 的 bin 目录在 PATH 中，然后重新双击 start.bat。
+echo 本脚本不会改你电脑上的默认 Node 版本。
+echo 如果没有使用 Volta，请到 https://nodejs.org 下载并安装 Node.js 22 LTS，安装时保持默认选项。
 echo 安装完成后关闭本窗口，再重新双击 start.bat。
 goto :fail
 
 :nonpm
 echo [启动失败] 找到了 Node.js，但没有找到 npm。
-echo 请重新安装 Node.js LTS，下载地址 https://nodejs.org ，安装时保持默认选项，然后重新双击 start.bat。
+echo 请重新安装 Node.js 22 LTS，或在 Volta 中确认 npm 可用，然后重新双击 start.bat。
 goto :fail
 
 :oldnode
 echo [启动失败] Node.js 版本太低：当前是 %NODEV%，动态视频工作台需要 22.19 或更新版本。
-echo 请到 https://nodejs.org 安装新版 Node.js LTS，然后重新双击 start.bat。
+echo 如果已经安装 Volta，请不要改用官网安装包覆盖全局 Node。可在本目录执行：
+echo     volta run --node %PINNED_NODE% node -v
+echo 确认能得到 22.19 或更新版本后，再重新双击 start.bat。
+echo 如果没有使用 Volta，请安装 Node.js 22 LTS，然后重新双击 start.bat。
+goto :fail
+
+:voltafail
+echo [启动失败] 已检测到 Volta，但无法用它临时运行 Node %PINNED_NODE%。
+echo 本脚本不会执行 volta install，也不会改你电脑上的默认 Node 版本。
+echo 请检查网络后重新双击 start.bat。也可以先在命令行执行：
+echo     volta fetch node@%PINNED_NODE%
+echo 然后再重新双击 start.bat。
 goto :fail
 
 :installfail

@@ -4,8 +4,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './settings.js';
+import { resolveVenvPython } from './python-path.js';
 
-const PYTHON = process.env.VIDEO_WORKBENCH_PYTHON || path.join(ROOT, '.venv', 'bin', 'python');
+const PYTHON = resolveVenvPython();
 const SCRIPT = path.join(ROOT, 'server', 'matcha_tts.py');
 const CACHE = path.join(ROOT, 'data', 'tts-cache');
 export const TTS_ENGINE = 'matcha-icefall-zh-baker|norm7-t3f0';
