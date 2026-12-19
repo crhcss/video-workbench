@@ -1,0 +1,24 @@
+{
+  "name": "video-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "动态视频工作台 — 本机预生成、成片预览与本地合成",
+  "type": "module",
+  "scripts": {
+    "start": "HYPERFRAMES_TELEMETRY=0 HYPERFRAMES_PYTHON=\"$PWD/.venv/bin/python\" node server/index.js",
+    "dev": "HYPERFRAMES_TELEMETRY=0 HYPERFRAMES_PYTHON=\"$PWD/.venv/bin/python\" node --watch server/index.js",
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build-check.js",
+    "doctor": "npx hyperframes doctor --json || true",
+    "tts:probe": "HYPERFRAMES_PYTHON=\"$PWD/.venv/bin/python\" node -e \"import(\"./server/tts.js\").then(m=>m.probeChineseTts(\"./output\").then(r=>{console.log(JSON.stringify(r,null,2)); process.exit(r.ok?0:1)}))\""
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "hyperframes": "^0.10.49",
+    "multer": "^2.5.0"
+  }
+}
