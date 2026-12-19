@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>动态视频工作台</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --line:#e3e6ef; --text:#1f2430; --muted:#6b7280;
+    --accent:#4f6df5; --accent-soft:#eef1ff; --ok:#1f9d63; --ok-soft:#e8f7ef; --warn:#8a5a00; --warn-soft:#fff6e0;
+    --shared:#c2570c; --shared-soft:#fff1e6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:10px;padding:8px 14px}
+  button:hover{border-color:#b9c0d4}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+  button.big{padding:12px 26px;font-size:17px;border-radius:12px}
+  button.small{padding:4px 10px;font-size:13px;border-radius:8px}
+  button.link{border:none;background:none;color:var(--accent);padding:4px 6px}
+  button.danger{color:#d14343}
+  input[type=text],input[type=password],input[type=number],textarea,select{font:inherit;background:#fff;color:var(--text);border:1px solid #d3d8e6;border-radius:10px;padding:9px 11px;width:100%}
+  input.huge{font-size:32px;text-align:center;padding:12px;font-weight:700}
+  textarea{resize:vertical}
+  .banner{background:#fff8e6;color:#8a5a00;padding:6px 18px;font-size:13px;border-bottom:1px solid #f1dfa8;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .banner b{color:#6b4500}
+  .banner label{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12px}
+  header.top{display:flex;align-items:center;gap:12px;padding:12px 22px;background:#fff;border-bottom:1px solid var(--line)}
+  header.top h1{font-size:18px;margin:0}
+  .spacer{flex:1}
+  .muted{color:var(--muted)}
+  .pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#fff;white-space:nowrap}
+  .pill.accent{color:#3448b8;border-color:#c9d2ff;background:var(--accent-soft)}
+  .pill.sample{color:#8a5a00;border-color:#f1dfa8;background:#fff8e6}
+  .wrap{max-width:1120px;margin:0 auto;padding:24px 22px 60px}
+  .view{display:none}
+  .view.active{display:block}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+
+  /* home */
+  .hero{text-align:center;margin:18px 0 26px}
+  .hero h2{font-size:30px;margin:0 0 8px}
+  .hero p{margin:0;color:var(--muted);font-size:16px}
+  .tpl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .tpl{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:22px 18px;text-align:center;cursor:pointer;transition:.15s}
+  .tpl:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 8px 22px rgba(79,109,245,.12)}
+  .tpl .icon{font-size:46px;line-height:1.1}
+  .tpl h3{margin:10px 0 6px;font-size:19px}
+  .tpl p{margin:0;color:var(--muted);font-size:14px;min-height:44px}
+  .tpl .go{display:inline-block;margin-top:12px;color:var(--accent);font-weight:600}
+  .subhead{margin:30px 0 12px;color:var(--muted);font-size:14px;text-align:center}
+  .tpl.secondary{padding:16px}
+  .tpl.secondary .icon{font-size:32px}
+
+  /* steps */
+  .steps{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap}
+  .steps .s{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+  .steps .s .n{width:26px;height:26px;border-radius:50%;background:#e7eaf3;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+  .steps .s.cur{color:var(--text);font-weight:600}
+  .steps .s.cur .n{background:var(--accent);color:#fff}
+  .steps .s.done .n{background:var(--ok);color:#fff}
+  .steps .arrow{color:#c3c8d6}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 28px}
+  .panel h2{margin:0 0 4px;font-size:23px}
+  .field{margin-top:16px}
+  .field label{display:block;font-weight:600;margin-bottom:6px}
+  .field label .opt{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
+  .actions{display:flex;gap:12px;align-items:center;margin-top:24px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+  /* choices */
+  .choice-row{display:flex;gap:10px;flex-wrap:wrap}
+  .choice{border:2px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;background:#fff;min-width:150px;text-align:left}
+  .choice.on{border-color:var(--accent);background:var(--accent-soft)}
+  .choice b{display:block}
+  .choice span{font-size:12px;color:var(--muted)}
+  .img-row{display:flex;gap:12px;flex-wrap:wrap}
+  .imgc{border:2px solid var(--line);border-radius:12px;padding:6px;width:170px;cursor:pointer;background:#fff;text-align:center;font-size:13px;position:relative}
+  .imgc.on{border-color:var(--accent);background:var(--accent-soft)}
+  .imgc .th{height:96px;border-radius:8px;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:#667;background-color:#eef0f6}
+  .imgc .src{position:absolute;top:10px;left:10px;font-size:11px;background:rgba(255,255,255,.85);border-radius:4px;padding:0 5px;color:#444}
+  .imgc .v{position:absolute;right:10px;bottom:30px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:0 5px;border-radius:4px}
+  .sec{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+  .sec h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center;gap:8px}
+  .sec h3 .num{width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:#3448b8;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+  .loading{padding:40px;text-align:center;color:var(--muted)}
+  .spinner{width:34px;height:34px;border-radius:50%;border:4px solid #e3e6ef;border-top-color:var(--accent);margin:0 auto 12px;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* film preview */
+  .pv{display:grid;grid-template-columns:1fr 360px;gap:20px}
+  .stagebox{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .stage{background:#000;border-radius:10px;position:relative;overflow:hidden;width:100%}
+  .stage.land{max-width:660px;aspect-ratio:16/9}
+  .stage.port{width:300px;aspect-ratio:9/16}
+  .stage .bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform 8s linear}
+  .stage .bg.kb{transform:scale(1.1)}
+  .stage .shade{position:absolute;inset:0}
+  .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6%;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .scene .big{font-size:120px;font-weight:800;line-height:1}
+  .scene .py{font-size:34px;font-weight:700;letter-spacing:2px}
+  .scene .line{font-size:26px;margin:4px 0;transition:opacity .3s}
+  .scene .small{font-size:18px;opacity:.92;margin-top:8px}
+  .scene .read{position:absolute;left:6%;right:6%;bottom:4%;font-size:15px;background:rgba(0,0,0,.4);border-radius:8px;padding:3px 8px;text-shadow:none}
+  .scene .strokes{display:flex;gap:8px;margin-top:10px}
+  .scene .strokes span{width:34px;height:8px;border-radius:4px;background:rgba(255,255,255,.25);transition:.3s}
+  .scene .strokes span.on{background:#fff}
+  .scene .grid4{position:relative;width:60%;height:130px;margin-top:6px}
+  .scene .grid4 i{position:absolute;left:0;right:0;border-top:2px solid rgba(255,255,255,.7)}
+  .scene .grid4 b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:76px;font-family:Georgia,serif}
+  .scene .poem .cur{color:#ffe08a;font-weight:700}
+  .scene .poem .dim{opacity:.35}
+  .scene .poem .hidden{opacity:0}
+  .stage.port .scene .big{font-size:100px}
+  .stage.port .scene .line{font-size:22px}
+  .scene .tag{position:absolute;top:8px;left:10px;font-size:12px;background:rgba(0,0,0,.45);padding:1px 8px;border-radius:6px;text-shadow:none}
+  .scene .sound{position:absolute;top:8px;right:10px;font-size:12px;background:rgba(0,0,0,.45);padding:1px 8px;border-radius:6px;text-shadow:none}
+  .scene .corner{position:absolute;right:4%;bottom:11%;width:20%;aspect-ratio:1;border-radius:12px;background-size:cover;background-position:center;border:3px solid rgba(255,255,255,.8)}
+  .scene .word{display:inline-block;margin:6px 10px;padding:4px 14px;border-radius:10px;background:rgba(255,255,255,.22);transition:opacity .3s}
+  .scene .word.hidden{opacity:0}
+  .scene .title-main{font-size:52px;font-weight:800}
+  .scene.style-ink{font-family:"Kaiti SC","STKaiti","KaiTi",serif}
+  .scene.style-cartoon .big,.scene.style-cartoon .title-main{color:#fff6b3}
+  .timeline{display:flex;gap:3px;width:100%;height:30px}
+  .timeline .seg{position:relative;background:#e7eaf3;border-radius:5px;font-size:11px;color:#555;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;min-width:22px}
+  .timeline .seg .fill{position:absolute;left:0;top:0;bottom:0;background:#c9d2ff;width:0}
+  .timeline .seg.done .fill{width:100%}
+  .timeline .seg span{position:relative}
+  .timeline .seg.cur{outline:2px solid var(--accent)}
+  .thumbs{display:flex;gap:8px;width:100%;overflow-x:auto;padding-bottom:4px}
+  .thumbs .t{flex:0 0 auto;min-width:96px;border:2px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fafbff;font-size:12px;text-align:center}
+  .thumbs .t.on{border-color:var(--accent);background:var(--accent-soft)}
+  .thumbs .t b{display:block}
+  .side{display:flex;flex-direction:column;gap:12px}
+  .side .box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .confirm{border:2px solid #b9e3cc;background:var(--ok-soft)}
+  .tune h4{margin:12px 0 6px;font-size:14px}
+  .tune h4:first-of-type{margin-top:4px}
+  .seg{display:inline-flex;border:1px solid #d3d8e6;border-radius:10px;overflow:hidden;flex-wrap:wrap}
+  .seg button{border:none;border-radius:0;border-right:1px solid #d3d8e6;padding:6px 12px;font-size:14px}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--accent);color:#fff}
+  .switch{display:flex;align-items:center;gap:8px;padding:4px 0}
+  .mini-imgs{display:flex;gap:6px;flex-wrap:wrap}
+  .mini-imgs .m{width:70px;height:46px;border-radius:8px;border:2px solid var(--line);background-size:cover;background-position:center;cursor:pointer;background-color:#eef0f6;font-size:11px;display:flex;align-items:center;justify-content:center;color:#667}
+  .mini-imgs .m.on{border-color:var(--accent);box-shadow:0 0 0 2px #c9d2ff}
+  .changed{background:var(--warn-soft);border:1px solid #f1dfa8;color:var(--warn);border-radius:10px;padding:8px 10px;font-size:13px;display:none}
+  .sharednote{background:var(--shared-soft);border:1px solid #f3c9a6;color:var(--shared);border-radius:10px;padding:8px 10px;font-size:13px}
+
+  /* export */
+  .progress{height:12px;background:#eceef5;border-radius:999px;overflow:hidden}
+  .progress > div{height:100%;width:0;background:linear-gradient(90deg,#4f6df5,#8a6df5);transition:width .25s}
+  .result{border:1px solid #b9e3cc;background:var(--ok-soft);border-radius:14px;padding:16px;margin-top:14px}
+  .result table{width:100%;border-collapse:collapse}
+  .result td{padding:5px 4px;border-bottom:1px solid #d4eede}
+  .result td:first-child{color:var(--muted);width:120px}
+  .err{border:1px solid #f1c27d;background:var(--warn-soft);color:#7a4e0b;border-radius:14px;padding:16px;margin-top:14px}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(20,24,36,.45);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;border-radius:16px;padding:22px;width:540px;max-width:94vw;max-height:90vh;overflow:auto}
+  .modal h3{margin-top:0}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2430;color:#fff;padding:9px 16px;border-radius:10px;display:none;z-index:80}
+
+  /* advanced */
+  #viewAdvanced{background:#0f1115;color:#e8eaf0;min-height:calc(100vh - 90px)}
+  .adv-top{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid #2a2f3a;background:#171a21;flex-wrap:wrap}
+  .adv-cols{display:grid;grid-template-columns:300px 1fr 400px;height:calc(100vh - 150px)}
+  .adv-col{overflow:auto;padding:12px;border-right:1px solid #2a2f3a}
+  .adv-sec{background:#171a21;border:1px solid #2a2f3a;border-radius:12px;padding:12px;margin-bottom:12px}
+  .adv-sec h3{margin:0 0 8px;font-size:14px;display:flex;gap:8px;align-items:center}
+  #viewAdvanced button{background:#1e222b;color:#e8eaf0;border-color:#2a2f3a}
+  #viewAdvanced button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  #viewAdvanced input,#viewAdvanced textarea,#viewAdvanced select{background:#0f1218;color:#e8eaf0;border-color:#2a2f3a}
+  #viewAdvanced .muted{color:#9aa3b2}
+  .adv-shot{background:#1e222b;border:1px solid #2a2f3a;border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer}
+  .adv-shot.sel{border-color:var(--accent)}
+  .adv-shot label{font-size:12px;color:#9aa3b2;display:block;margin-top:6px}
+  .adv-shot .dur{width:70px!important}
+  .adv-stage{border:1px solid #3a4150;border-radius:8px;position:relative;overflow:hidden;background:#000;margin:0 auto}
+  .adv-stage.land{width:370px;height:208px}
+  .adv-stage.port{width:200px;height:356px}
+  .adv-stage .bg,.adv-stage .shade{position:absolute;inset:0;background-size:cover;background-position:center}
+  .adv-media{font-size:13px;background:#1e222b;border:1px solid #2a2f3a;border-radius:10px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:80px 1fr;gap:8px}
+  .adv-media .th{height:56px;border-radius:6px;background-size:cover;background-position:center}
+
+  .err{background:#fff1f0;border:1px solid #f0b4b4;color:#a32020;padding:12px 14px;border-radius:12px;margin-top:12px}
+  .ok-box{background:var(--ok-soft);border:1px solid #b7e4c7;padding:12px 14px;border-radius:12px;margin-top:12px}
+  .adv-item{border:1px solid #2a2f3a;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
+  .adv-item.on{border-color:var(--accent)}
+  .vw-frame{display:block}
+  .stage,.adv-stage{position:relative;overflow:hidden}
+.link-from{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 0;padding:10px 14px;border-radius:12px;background:#eef6f3;border:1px solid #c5ddd4;color:#1d6f5e;font-size:14px}
+.link-from .note{color:#5a6b64;font-size:12px;width:100%}
+.send-box{margin-top:14px;padding:14px;border-radius:12px;background:#eef6f3;border:1px solid #c5ddd4}
+.send-box b{display:block;margin-bottom:6px}
+.cov-box{margin-top:12px;padding:12px;border-radius:12px;background:#fff8e8;border:1px solid #ead7a8;font-size:13px}
+.cov-box ul{margin:8px 0 0;padding-left:18px}
+.cov-box .miss{color:#b03a30}.cov-box .ok{color:#2a7a4a}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>🎬 动态视频工作台</h1>
+  <span class="pill accent">本机工作台</span>
+  <span class="spacer"></span>
+  <button class="small" id="btnHeaderHome" data-testid="header-home" style="display:none">🏠 回到首页</button>
+      <button class="small" id="btnReturnShizi" data-testid="return-shizi" style="display:none">↩ 返回识字乐园</button>
+  <button class="small" id="btnSettings" data-testid="settings">⚙ 设置</button>
+</header>
+
+<!-- 首页 -->
+<div id="linkBar" class="link-from" data-testid="link-bar" style="display:none"></div>
+    <div class="view active" id="viewHome" data-testid="view-home">
+  <div class="wrap">
+    <div class="hero">
+      <h2>你想做什么样的视频？</h2>
+      <p>选一个类型，只写一个标题或一个字，其余内容帮你准备好。先看成片效果，满意了再生成。</p>
+    </div>
+    <div class="tpl-grid">
+      <div class="tpl" data-tpl="literacy" data-testid="tpl-literacy"><div class="icon">🈶</div><h3>识字学习视频</h3><p>只写一个字，例如「山」。读音、意思、组词和配图帮你准备</p><span class="go">开始制作 →</span></div>
+      <div class="tpl" data-tpl="poem" data-testid="tpl-poem"><div class="icon">📜</div><h3>古诗词视频</h3><p>只写诗题，例如「静夜思」。作者、诗句、解释和配图帮你准备</p><span class="go">开始制作 →</span></div>
+      <div class="tpl" data-tpl="pinyin" data-testid="tpl-pinyin"><div class="icon">🔤</div><h3>拼音学习视频</h3><p>只写一个拼音，例如「b」。读法、示例字词和配图帮你准备</p><span class="go">开始制作 →</span></div>
+    </div>
+    <div class="subhead">也可以做这些</div>
+    <div class="tpl-grid">
+      <div class="tpl secondary" data-tpl="promo" data-testid="tpl-promo"><div class="icon">📦</div><h3>产品宣传片</h3><p>横屏 16:9，写一个标题或一句话</p><span class="go">开始制作 →</span></div>
+      <div class="tpl secondary" data-tpl="social" data-testid="tpl-social"><div class="icon">📱</div><h3>社媒竖屏短片</h3><p>竖屏 9:16，写一个标题或一句话</p><span class="go">开始制作 →</span></div>
+      <div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 只填一项 -->
+<div class="view" id="viewInput" data-testid="view-input">
+  <div class="wrap" style="max-width:760px">
+    <div class="steps" id="stepsInput"></div>
+    <div class="panel" style="text-align:center">
+      <h2 id="inputTitle">只写一个</h2>
+      <div class="muted" id="inputHint"></div>
+      <div class="field" style="max-width:460px;margin:22px auto 0">
+        <input class="huge" type="text" id="oneInput" data-testid="one-input" />
+      </div>
+      <div style="margin-top:10px"><button class="small" id="btnTrySample" data-testid="try-sample">试试示例</button></div>
+      <div class="actions" style="justify-content:center">
+        <button id="btnInputBack" data-testid="input-back">← 返回选择类型</button>
+        <button class="primary big" id="btnPrepare" data-testid="prepare">✨ 帮我准备内容</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 预生成内容 -->
+<div class="view" id="viewPrepared" data-testid="view-prepared">
+  <div class="wrap" style="max-width:960px">
+    <div class="steps" id="stepsPrepared"></div>
+    <div class="panel" id="preparedLoading" style="display:none"><div class="loading"><div class="spinner"></div><div id="loadingText">正在准备内容…</div><div class="hint" id="loadingHint">正在准备文字和配图</div></div></div>
+    <div class="panel" id="preparedBody">
+      <div class="row"><h2 id="preparedTitle">已准备好内容</h2><span class="spacer"></span><span class="pill sample" id="sourceTag" data-testid="source-tag"></span></div>
+      <div class="muted">下面的内容都可以直接修改。你只需要改文字，或者做选择。</div>
+
+      <div class="sec">
+        <h3><span class="num">1</span>选一版文案</h3>
+        <div class="choice-row" id="copyVersions"></div>
+      </div>
+      <div class="sec">
+        <h3><span class="num">2</span>看看文字，需要就改一改</h3>
+        <div id="copyFields"></div>
+      </div>
+      <div class="sec">
+        <h3><span class="num">3</span>选一张配图 <span class="muted" style="font-weight:400;font-size:13px">选中的图会在多个画面中重复使用，外观保持一致</span></h3>
+        <div class="img-row" id="imageCandidates" data-testid="image-candidates"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="small" id="btnRegenImages" data-testid="regen-images">🔄 重新生成一批</button>
+          <button class="small" id="btnUploadImage" data-testid="upload-image">📁 上传自己的图片或片段</button>
+          <input type="file" id="imageFile" accept="image/*,video/*" style="display:none" />
+        </div>
+      </div>
+      <div class="sec">
+        <h3><span class="num">4</span>选一种画面风格</h3>
+        <div class="choice-row" id="styleChoices"></div>
+      </div>
+      <div class="actions">
+        <button id="btnPreparedBack" data-testid="prepared-back">← 重新填写</button>
+        <span class="spacer"></span>
+        <button class="primary big" id="btnToFilm" data-testid="to-film">看成片效果 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 成片预览 + 调优 -->
+<div class="view" id="viewFilm" data-testid="view-film">
+  <div class="wrap" style="max-width:1300px">
+    <div class="steps" id="stepsFilm"></div>
+    <div class="pv">
+      <div class="stagebox">
+        <div class="row" style="width:100%">
+          <b style="font-size:18px">看成片效果</b>
+          <span class="pill accent" id="filmAspect"></span>
+          <span class="spacer"></span>
+          <span class="muted" id="filmSound" style="font-size:13px" data-testid="film-sound"></span>
+        </div>
+        <div class="hint" style="width:100%;margin-top:0">这里是成片预览，确认效果后再生成成片。成片预览与最终渲染使用同一套画面编排。</div>
+        <div class="stage land" id="stage" data-testid="stage"></div>
+        <div class="timeline" id="timeline" data-testid="timeline"></div>
+        <div class="row" style="width:100%">
+          <button class="small" id="btnPrevScene">‹ 上一个画面</button>
+          <button class="primary" id="btnPlayFilm" data-testid="play-film">▶ 播放整片（看成片效果）</button>
+          <button class="small" id="btnNextScene">下一个画面 ›</button>
+          <span class="spacer"></span>
+          <span class="muted" id="filmTime" style="font-size:13px" data-testid="film-time"></span>
+        </div>
+        <div class="thumbs" id="sceneThumbs"></div>
+        <div class="row" style="width:100%;font-size:13px" id="filmSummary"></div>
+      </div>
+
+      <div class="side">
+        <div class="box confirm">
+          <b>效果满意吗？</b>
+          <div class="hint" style="margin-top:2px">看完整片、觉得可以，再生成成片。</div>
+          <div class="changed" id="changedNote" data-testid="changed-note"></div>
+          <div id="filmCoverage" data-testid="wb-coverage-host" style="display:none"></div>
+            <button class="ok big" style="width:100%;margin-top:10px" id="btnConfirmMake" data-testid="confirm-make">✓ 效果可以，生成成片</button>
+          <button style="width:100%;margin-top:8px" id="btnReplay" data-testid="replay">↻ 重新看成片预览</button>
+        </div>
+
+        <div class="box tune" id="tunePanel" data-testid="tune-panel">
+          <b>不满意？在这里调整</b>
+          <h4>文案</h4>
+          <div class="row"><button class="small" id="btnNextCopy" data-testid="tune-copy">换一版文案</button><span class="muted" id="copyVerName" style="font-size:12px"></span></div>
+          <div id="tuneText" style="margin-top:6px"></div>
+
+          <h4>配图</h4>
+          <div class="mini-imgs" id="tuneImages" data-testid="tune-images"></div>
+          <div class="row" style="margin-top:6px">
+            <button class="small" id="btnTuneRegen" data-testid="tune-regen-images">重新生成</button>
+            <button class="small" id="btnTuneUpload" data-testid="tune-upload">上传</button>
+          </div>
+
+          <h4>画面风格</h4>
+          <div class="seg" id="tuneStyles" data-testid="tune-styles"></div>
+
+          <h4>节奏</h4>
+          <div class="seg" id="tunePace" data-testid="tune-pace">
+            <button data-pace="short">短一点</button><button data-pace="normal">刚好</button><button data-pace="long">长一点</button>
+          </div>
+
+          <h4>声音</h4>
+          <label class="switch"><input type="checkbox" id="tuneRead" data-testid="tune-read" /> 朗读</label>
+          <label class="switch"><input type="checkbox" id="tuneBgm" data-testid="tune-bgm" /> 背景音乐</label>
+          <div class="row"><span class="muted" id="bgmName" style="font-size:12px"></span><button class="small" id="btnNextBgm" data-testid="tune-bgm-next">换一首背景音乐</button></div>
+
+          <h4>画幅</h4>
+          <div class="seg" id="tuneAspect">
+            <button data-aspect="land" data-testid="tune-land">横屏 16:9</button><button data-aspect="port" data-testid="tune-port">竖屏 9:16</button>
+          </div>
+
+          <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:10px">
+            <button class="link" id="btnAdvanced" data-testid="advanced-entry">进阶编辑（修改单个画面）</button>
+            <div class="hint" style="margin-top:0">需要改某一个画面时再用，平时不用进来。</div>
+          </div>
+        </div>
+        <button class="link" id="btnFilmBack" data-testid="film-back">← 返回修改内容</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 生成成片 -->
+<div class="view" id="viewExport" data-testid="view-export">
+  <div class="wrap" style="max-width:820px">
+    <div class="steps" id="stepsExport"></div>
+    <div class="panel">
+      <h2 id="exportTitle">正在生成成片…</h2>
+      <div class="muted" id="exportSub">请稍等，成片在这台电脑上生成。</div>
+      <div id="exportProgressBox" style="margin-top:18px">
+        <div class="progress"><div id="exportBar"></div></div>
+        <div class="muted" id="exportPct" style="margin-top:6px"></div>
+      </div>
+      <div id="exportResult"></div>
+      <div class="actions">
+        <button id="btnExportBack" data-testid="export-back">← 返回成片预览</button>
+        <span class="spacer"></span>
+        <button class="primary" id="btnExportHome" data-testid="export-home" style="display:none">再做一个视频</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 进阶编辑 -->
+<div class="view" id="viewAdvanced" data-testid="view-advanced">
+  <div class="adv-top">
+    <button class="small" id="btnAdvBack" data-testid="adv-back">← 返回成片预览</button>
+    <b>进阶编辑</b>
+    <span class="pill" id="advProject"></span>
+    <span class="spacer"></span>
+    <span class="muted" style="font-size:12px">给想修改单个画面的人使用；新手可以不用进来。</span>
+  </div>
+  <div class="adv-cols">
+    <div class="adv-col"><div class="adv-sec"><h3>配图 / 素材</h3><div id="advMedia"></div></div></div>
+    <div class="adv-col"><div class="adv-sec"><h3>画面列表 <span class="spacer"></span><span class="pill" id="advSummary"></span></h3><div id="advShots"></div></div></div>
+    <div class="adv-col"><div class="adv-sec"><h3>预览 <span class="spacer"></span><span class="pill" id="advAspect"></span></h3><div class="adv-stage land" id="advStage" data-testid="adv-stage"></div></div></div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h3>设置</h3>
+    <div class="field" style="margin-top:0"><label>本地生成工具</label><div id="toolStatus" class="muted"></div><div class="hint">负责在这台电脑上把画面、配图和声音合成视频。新手不需要设置。</div></div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
+    <b>文本模型</b>
+    <div class="hint" style="margin-bottom:8px">用来预生成和改写文案、解释、朗读稿。供应商自选，不预设。</div>
+    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="llmProvider" data-testid="llm-provider" /></div><div class="field"><label>模型名</label><input type="text" id="llmModel" /></div></div>
+    <div class="two"><div class="field"><label>接口地址</label><input type="text" id="llmEndpoint" /></div><div class="field"><label>密钥</label><input type="password" id="llmKey" /></div></div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
+    <b>图片模型</b>
+    <div class="hint" style="margin-bottom:8px">用来生成配图候选（静态图片）。图片模型不是视频大模型，成片仍在本机合成。也可以不用，改用上传的图片。</div>
+    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="imgProvider" data-testid="img-provider" /></div><div class="field"><label>模型名</label><input type="text" id="imgModel" /></div></div>
+    <div class="two"><div class="field"><label>接口地址</label><input type="text" id="imgEndpoint" /></div><div class="field"><label>密钥</label><input type="password" id="imgKey" /></div></div>
+    <div class="hint">不接入 Vercel AI Gateway。密钥只保存在本机，不会写入仓库或日志。没有配置时，使用内置示例内容。</div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="btnSettingsClose" data-testid="settings-close">关闭</button><button class="primary" id="btnSettingsSave">保存</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
