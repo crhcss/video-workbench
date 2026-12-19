@@ -31,6 +31,11 @@
     settingsPublic = await api('/api/settings');
     state.models.text = settingsPublic.text.model || '';
     state.models.image = settingsPublic.image.model || '';
+    fillSettingsForm();
+    await Promise.all([loadSettingsModels('text'), loadSettingsModels('image')]);
+  }
+
+  function fillSettingsForm(){
     $('#llmProvider').value = settingsPublic.text.provider || '';
     $('#llmModel').value = settingsPublic.text.model || '';
     $('#llmEndpoint').value = settingsPublic.text.endpoint || '';
@@ -41,6 +46,78 @@
     $('#imgEndpoint').value = settingsPublic.image.endpoint || '';
     $('#imgKey').value = '';
     $('#imgKey').placeholder = settingsPublic.image.keySet ? ('已保存 ' + (settingsPublic.image.keyMasked || '')) : '未设置';
+  }
+
+  function settingsKindEls(kind){
+    if (kind === 'image') {
+      return { endpoint: $('#imgEndpoint'), key: $('#imgKey'), box: $('#imgModelBox'), select: $('#imgModelSelect'), input: $('#imgModel'), hint: $('#imgModelHint'), saved: settingsPublic.image };
+    }
+    return { endpoint: $('#llmEndpoint'), key: $('#llmKey'), box: $('#llmModelBox'), select: $('#llmModelSelect'), input: $('#llmModel'), hint: $('#llmModelHint'), saved: settingsPublic.text };
+  }
+
+  function canListModels(kind){
+    const els = settingsKindEls(kind);
+    const hasEndpoint = !!els.endpoint.value.trim();
+    const hasKey = !!els.key.value.trim() || !!els.saved.keySet;
+    return hasEndpoint && hasKey;
+  }
+
+  function fillModelSelect(select, models, current){
+    const names = models.slice();
+    if (current && !names.includes(current)) names.unshift(current);
+    select.innerHTML = names.map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join('');
+    if (current) select.value = current;
+  }
+
+  async function loadSettingsModels(kind){
+    const els = settingsKindEls(kind);
+    if (!canListModels(kind)) {
+      els.box.style.display = 'none';
+      return;
+    }
+    els.box.style.display = 'block';
+    els.hint.textContent = '正在读取可选模型…';
+    try {
+      const result = await api('/api/models', { method:'POST', body:{ kind, endpoint: els.endpoint.value.trim(), key: els.key.value } });
+      fillModelSelect(els.select, result.models || [], els.input.value.trim() || els.saved.model || '');
+      els.input.value = els.select.value || els.input.value;
+      els.hint.textContent = '已列出 ' + (result.models || []).length + ' 个模型，也可以继续手动填写。';
+    } catch (e) {
+      els.hint.textContent = '暂时列不出模型，请手动填写模型名。' + String(e.message || e);
+    }
+  }
+
+  function bindSettingsModelWatch(kind){
+    const els = settingsKindEls(kind);
+    const reload = () => { loadSettingsModels(kind).catch(()=>{}); };
+    els.endpoint.onchange = reload;
+    els.endpoint.onblur = reload;
+    els.key.onchange = reload;
+    els.key.onblur = reload;
+    els.select.onchange = () => { els.input.value = els.select.value; };
+  }
+
+  function selectedTextModel(){
+    const box = $('#prepareModelBox');
+    if (box && box.style.display !== 'none' && $('#prepareModelSelect').value) return $('#prepareModelSelect').value;
+    return settingsPublic.text.model || '';
+  }
+
+  async function loadPrepareModels(){
+    const box = $('#prepareModelBox');
+    const select = $('#prepareModelSelect');
+    const ready = !!(settingsPublic.text.endpoint && settingsPublic.text.keySet);
+    box.style.display = ready ? 'block' : 'none';
+    if (!ready) return;
+    $('#prepareModelHint').textContent = '正在读取可选模型…';
+    try {
+      const result = await api('/api/models', { method:'POST', body:{ kind:'text' } });
+      fillModelSelect(select, result.models || [], settingsPublic.text.model || '');
+      $('#prepareModelHint').textContent = '生成文案时会使用这里选中的模型。';
+    } catch (e) {
+      fillModelSelect(select, [], settingsPublic.text.model || '');
+      $('#prepareModelHint').textContent = '暂时列不出模型，将使用设置里已保存的模型。' + String(e.message || e);
+    }
   }
 
   const openModal = id => $('#'+id).classList.add('open');
@@ -336,6 +413,7 @@
     $('#inputTitle').textContent = t.ask;
     $('#inputHint').textContent = t.hint;
     const inp = $('#oneInput'); inp.placeholder = t.ph; inp.value = p.input;
+    loadPrepareModels().catch(()=>{});
   }
   $('#btnTrySample').onclick = () => { const p = P(); p.input = TPL[p.tpl].sample; $('#oneInput').value = p.input; };
   $('#oneInput').oninput = e => { P().input = e.target.value; };
@@ -355,7 +433,7 @@
         words: state.shiziLink.words,
         sentence: state.shiziLink.sentence,
       } : undefined;
-      const result = await api('/api/prepare', { method:'POST', body:{ tpl:p.tpl, input:p.input, seed } });
+      const result = await api('/api/prepare', { method:'POST', body:{ tpl:p.tpl, input:p.input, seed, textModel: selectedTextModel() } });
       p.versions = result.versions;
       p.ver = 0; p.data = JSON.parse(JSON.stringify(p.versions[0].data));
       p.batch = 0; p.images = result.images;
@@ -958,12 +1036,14 @@ function renderAdvanced(){
 
   // ---------- 设置 ----------
   $('#btnSettings').onclick = async () => { await refreshSettings(); await refreshTool(); openModal('settingsModal'); };
+  bindSettingsModelWatch('text');
+  bindSettingsModelWatch('image');
   $('#btnSettingsClose').onclick = () => closeModal('settingsModal');
   $('#btnSettingsSave').onclick = async () => {
     try {
       const body = {
-        text: { provider: $('#llmProvider').value.trim(), endpoint: $('#llmEndpoint').value.trim(), model: $('#llmModel').value.trim(), key: $('#llmKey').value },
-        image: { provider: $('#imgProvider').value.trim(), endpoint: $('#imgEndpoint').value.trim(), model: $('#imgModel').value.trim(), key: $('#imgKey').value }
+        text: { provider: $('#llmProvider').value.trim(), endpoint: $('#llmEndpoint').value.trim(), model: ($('#llmModel').value || $('#llmModelSelect').value).trim(), key: $('#llmKey').value },
+        image: { provider: $('#imgProvider').value.trim(), endpoint: $('#imgEndpoint').value.trim(), model: ($('#imgModel').value || $('#imgModelSelect').value).trim(), key: $('#imgKey').value }
       };
       settingsPublic = await api('/api/settings', { method:'POST', body });
       state.models.text = settingsPublic.text.model || '';

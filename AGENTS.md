@@ -72,12 +72,15 @@
 | 模型下载 | `scripts/fetch-tts-models.py` | 缺少模型时下载到 `models/` |
 | FFmpeg 下载 | `scripts/fetch-ffmpeg.py` | 缺少 FFmpeg 时下载到 `tools/ffmpeg` |
 | 设置 | `server/settings.js` | 本机保存文本/图片模型配置 |
+| 模型列表 | `server/models.js` | 用接口地址和密钥读取可选模型 |
 | 识字对接 | `server/shizi-link.js` | 本机会话、成片回传 |
 
 ## 重要接口
 - `GET /api/health`：启动探活
 - `GET /api/tool`：本机合成与朗读是否就绪
 - `GET/POST /api/settings`：读写本机模型配置
+- `POST /api/models`：按接口地址和密钥列出可选模型，不回传密钥
+- `POST /api/prepare`：可带 `textModel`，生成文案时使用所选模型
 - `POST /api/prepare`、`POST /api/preview`、成片相关接口：预生成、预览、合成
 - 识字乐园对接接口在 `server/index.js` 的 `/api/shizi/*`
 

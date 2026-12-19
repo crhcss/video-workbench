@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSettings, saveSettings, publicSettings, ROOT, DATA_DIR } from './settings.js';
 import { prepareContent, regenerateImages } from './generate.js';
+import { listRemoteModels } from './models.js';
 import { checkLocalTool } from './tool.js';
 import { startRender, getJob } from './render.js';
 import { totalDur, selectedImage, aspectSize, buildScenes } from '../shared/scenes.js';
@@ -84,10 +85,19 @@ app.post('/api/settings', (req, res) => {
   res.json(saveSettings(next));
 });
 
+app.post('/api/models', async (req, res) => {
+  try {
+    const models = await listRemoteModels(req.body || {});
+    res.json({ models });
+  } catch (e) {
+    res.status(400).json({ error: String(e.message || e) });
+  }
+});
+
 app.post('/api/prepare', async (req, res) => {
   try {
-    const { tpl, input, seed } = req.body || {};
-    const result = await prepareContent({ tpl, input, seed });
+    const { tpl, input, seed, textModel } = req.body || {};
+    const result = await prepareContent({ tpl, input, seed, textModel });
     res.json(result);
   } catch (e) {
     res.status(400).json({ error: String(e.message || e) });

@@ -245,6 +245,11 @@
         <input class="huge" type="text" id="oneInput" data-testid="one-input" />
       </div>
       <div style="margin-top:10px"><button class="small" id="btnTrySample" data-testid="try-sample">试试示例</button></div>
+      <div class="field" id="prepareModelBox" data-testid="prepare-model-box" style="display:none;max-width:460px;margin:16px auto 0;text-align:left">
+        <label>生成文案使用的模型</label>
+        <select id="prepareModelSelect" data-testid="prepare-model"></select>
+        <div class="hint" id="prepareModelHint">先在设置里填好文本模型的地址和密钥，这里就可以选择要用哪一个。</div>
+      </div>
       <div class="actions" style="justify-content:center">
         <button id="btnInputBack" data-testid="input-back">← 返回选择类型</button>
         <button class="primary big" id="btnPrepare" data-testid="prepare">✨ 帮我准备内容</button>
@@ -415,13 +420,25 @@
     <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
     <b>文本模型</b>
     <div class="hint" style="margin-bottom:8px">用来预生成和改写文案、解释、朗读稿。供应商自选，不预设。</div>
-    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="llmProvider" data-testid="llm-provider" /></div><div class="field"><label>模型名</label><input type="text" id="llmModel" /></div></div>
-    <div class="two"><div class="field"><label>接口地址</label><input type="text" id="llmEndpoint" /></div><div class="field"><label>密钥</label><input type="password" id="llmKey" /></div></div>
+    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="llmProvider" data-testid="llm-provider" /></div><div class="field"><label>接口地址</label><input type="text" id="llmEndpoint" data-testid="llm-endpoint" /></div></div>
+    <div class="field"><label>密钥</label><input type="password" id="llmKey" data-testid="llm-key" /></div>
+    <div class="field" id="llmModelBox" data-testid="llm-model-box" style="display:none">
+      <label>选择模型</label>
+      <select id="llmModelSelect" data-testid="llm-model-select"></select>
+      <input type="text" id="llmModel" data-testid="llm-model" placeholder="也可以手动填写模型名" style="margin-top:8px" />
+      <div class="hint" id="llmModelHint">填好接口地址和密钥后，会自动列出可选模型。</div>
+    </div>
     <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
     <b>图片模型</b>
     <div class="hint" style="margin-bottom:8px">用来生成配图候选（静态图片）。图片模型不是视频大模型，成片仍在本机合成。也可以不用，改用上传的图片。</div>
-    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="imgProvider" data-testid="img-provider" /></div><div class="field"><label>模型名</label><input type="text" id="imgModel" /></div></div>
-    <div class="two"><div class="field"><label>接口地址</label><input type="text" id="imgEndpoint" /></div><div class="field"><label>密钥</label><input type="password" id="imgKey" /></div></div>
+    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="imgProvider" data-testid="img-provider" /></div><div class="field"><label>接口地址</label><input type="text" id="imgEndpoint" data-testid="img-endpoint" /></div></div>
+    <div class="field"><label>密钥</label><input type="password" id="imgKey" data-testid="img-key" /></div>
+    <div class="field" id="imgModelBox" data-testid="img-model-box" style="display:none">
+      <label>选择模型</label>
+      <select id="imgModelSelect" data-testid="img-model-select"></select>
+      <input type="text" id="imgModel" data-testid="img-model" placeholder="也可以手动填写模型名" style="margin-top:8px" />
+      <div class="hint" id="imgModelHint">填好接口地址和密钥后，会自动列出可选模型。</div>
+    </div>
     <div class="hint">不接入 Vercel AI Gateway。密钥只保存在本机，不会写入仓库或日志。没有配置时，使用内置示例内容。</div>
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="btnSettingsClose" data-testid="settings-close">关闭</button><button class="primary" id="btnSettingsSave">保存</button></div>
   </div>

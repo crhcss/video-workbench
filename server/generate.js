@@ -177,10 +177,12 @@ function applyLiteracySeed(versions, seed) {
   return versions;
 }
 
-export async function prepareContent({ tpl, input, seed }) {
+export async function prepareContent({ tpl, input, seed, textModel }) {
   if (!TPL[tpl]) throw new Error('未知模板');
   if (!input || !String(input).trim()) throw new Error('请先填写一项内容');
-  const settings = loadSettings();
+  const saved = loadSettings();
+  const chosenModel = String(textModel || saved.text.model || '').trim();
+  const settings = { ...saved, text: { ...saved.text, model: chosenModel } };
   const useText = textConfigured(settings);
   const useImage = imageConfigured(settings);
 

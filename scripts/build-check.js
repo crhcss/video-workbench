@@ -11,6 +11,7 @@ const required = [
   'server/composition.js',
   'server/tts.js',
   'server/tool.js',
+  'server/models.js',
   'shared/samples.js',
   'shared/scenes.js',
   'shared/images.js',
