@@ -1,7 +1,7 @@
 /** Text + image generation via user-configured OpenAI-compatible endpoints. No Vercel AI Gateway. */
 import { copyVersions, defaultRead, TPL } from '../shared/samples.js';
 import { imageSets } from '../shared/images.js';
-import { loadSettings, textConfigured, imageConfigured } from './settings.js';
+import { loadSettings, textConfigured, imageConfigured, resolveTextConfig } from './settings.js';
 
 function openaiChat(endpoint, key, model, messages) {
   const url = endpoint.replace(/\/$/, '') + (/\/chat\/completions$/.test(endpoint) ? '' : '/chat/completions');
@@ -177,12 +177,12 @@ function applyLiteracySeed(versions, seed) {
   return versions;
 }
 
-export async function prepareContent({ tpl, input, seed, textModel }) {
+export async function prepareContent({ tpl, input, seed, textModel, textProviderId }) {
   if (!TPL[tpl]) throw new Error('未知模板');
   if (!input || !String(input).trim()) throw new Error('请先填写一项内容');
   const saved = loadSettings();
-  const chosenModel = String(textModel || saved.text.model || '').trim();
-  const settings = { ...saved, text: { ...saved.text, model: chosenModel } };
+  const resolvedText = resolveTextConfig(textProviderId, textModel, saved);
+  const settings = { ...saved, text: { ...saved.text, ...resolvedText } };
   const useText = textConfigured(settings);
   const useImage = imageConfigured(settings);
 

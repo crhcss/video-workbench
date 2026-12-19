@@ -197,9 +197,82 @@
 .link-from .note{color:#5a6b64;font-size:12px;width:100%}
 .send-box{margin-top:14px;padding:14px;border-radius:12px;background:#eef6f3;border:1px solid #c5ddd4}
 .send-box b{display:block;margin-bottom:6px}
-.cov-box{margin-top:12px;padding:12px;border-radius:12px;background:#fff8e8;border:1px solid #ead7a8;font-size:13px}
-.cov-box ul{margin:8px 0 0;padding-left:18px}
-.cov-box .miss{color:#b03a30}.cov-box .ok{color:#2a7a4a}
+  .cov-box{margin-top:12px;padding:12px;border-radius:12px;background:#fff8e8;border:1px solid #ead7a8;font-size:13px}
+  .cov-box ul{margin:8px 0 0;padding-left:18px}
+  .cov-box .miss{color:#b03a30}.cov-box .ok{color:#2a7a4a}
+
+  /* 合并工作页：顶部引导栏限宽与内容同宽 */
+  .guide{position:sticky;top:57px;z-index:18;background:transparent;padding:10px 0 4px}
+  .guide .bar{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .guide .nav{display:flex;gap:8px;align-items:center}
+  .guide .nav button{min-width:90px}
+  .steps.pill-steps{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 16px;box-shadow:0 2px 10px rgba(31,36,48,.06)}
+  .composer .headline{display:flex;align-items:baseline;gap:10px;margin-bottom:11px;flex-wrap:wrap}
+  .composer .headline h2{margin:0;font-size:19px}
+  .composer-line{display:flex;gap:10px;align-items:stretch}
+  .composer-line input.huge{flex:1;min-width:0;height:54px;background:#fbfcff}
+  .model-btn{width:218px;flex:0 0 218px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1.5px dashed #c9d2ff;background:var(--accent-soft);border-radius:10px;text-align:left;transition:.15s}
+  .model-btn:hover{border-color:var(--accent);background:#e6ebff}
+  .model-btn .ic{font-size:18px}
+  .model-btn .meta{flex:1;min-width:0}
+  .model-btn .meta b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .model-btn .meta span{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .model-btn .chev{color:var(--accent)}
+  .btn-gen{width:156px;flex:0 0 156px;font-size:15px}
+  @media(max-width:760px){.composer-line{flex-wrap:wrap}.composer-line input.huge{flex:1 1 100%}.model-btn,.btn-gen{flex:1 1 calc(50% - 5px);width:auto}}
+  .result-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .result-head h2{font-size:18px;margin:0}
+  .result-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:12px}
+  .result-grid .sec{margin-top:0}
+  .regen-banner{background:var(--warn-soft);border:1px solid #f1dfa8;color:var(--warn);border-radius:10px;padding:7px 11px;font-size:13px;margin-top:10px;display:none}
+  .versions{display:flex;flex-direction:column;gap:7px}
+  .ver{border:2px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer;background:#fff;font-size:13px;transition:.15s;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ver:hover{border-color:#b9c0d4}
+  .ver.on{border-color:var(--accent);background:var(--accent-soft)}
+  .ver small{color:var(--muted);font-size:11px;text-align:right}
+  .compact-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .compact-fields .field{margin-top:0}
+  .compact-fields label{font-size:12px}
+
+  /* 模型提供商配置 */
+  .fetch-box{border:1px solid var(--line);border-radius:12px;background:#fbfcff;padding:12px;margin-top:8px}
+  .fetch-bar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+  .fetch-bar .grow{flex:1;min-width:200px}
+  .fetch-bar .field{margin:0}
+  .fetch-status{font-size:12px;margin-top:9px;min-height:18px}
+  .chk-toolbar{display:flex;gap:12px;align-items:center;margin:10px 0 6px;font-size:13px}
+  .chk-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px}
+  .chk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13px;cursor:pointer}
+  .chk:hover{background:var(--accent-soft)}
+  .chk input{width:auto;accent-color:var(--accent)}
+  .spinner-sm{width:16px;height:16px;border-radius:50%;border:2px solid #d3d8e6;border-top-color:var(--accent);display:inline-block;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:6px}
+  .cfg-list{display:flex;flex-direction:column;gap:10px}
+  .cfg{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+  .cfg.def{border-color:#b7e4c7;background:var(--ok-soft)}
+  .cfg .top{display:flex;gap:10px;align-items:flex-start}
+  .cfg .ic{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--accent-soft);flex:0 0 auto}
+  .cfg .body{flex:1;min-width:0}
+  .cfg .body .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .cfg .body .t b{font-size:14px}
+  .cfg .body .kv{font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all}
+  .cfg .ops{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .kind{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .kind.text{color:#3448b8;border-color:#c9d2ff;background:var(--accent-soft)}
+  .kind.image{color:#8a5a00;border-color:#f1dfa8;background:var(--warn-soft)}
+  .models{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  .model-tag{display:inline-flex;align-items:center;gap:5px;background:#f0f2f8;border:1px solid var(--line);border-radius:7px;padding:3px 6px 3px 9px;font-size:12px}
+  .model-tag .x{cursor:pointer;color:var(--muted);font-size:14px;line-height:1;padding:0 2px}
+  .model-tag .x:hover{color:#d14343}
+  .pick-group{margin-bottom:14px}
+  .pick-group .ghead{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:7px}
+  .pick{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;transition:.15s;margin-bottom:6px}
+  .pick:hover{border-color:#b9c0d4}
+  .pick.on{border-color:var(--accent);background:var(--accent-soft)}
+  .pick .ic{font-size:18px}
+  .pick .meta{flex:1;min-width:0}
+  .pick .meta b{display:block;font-size:13px}
+  .pick .meta span{font-size:11px;color:var(--muted)}
+  .pick .check{color:var(--ok);font-weight:700}
 </style>
 </head>
 <body>
@@ -234,64 +307,67 @@
   </div>
 </div>
 
-<!-- 只填一项 -->
-<div class="view" id="viewInput" data-testid="view-input">
-  <div class="wrap" style="max-width:760px">
-    <div class="steps" id="stepsInput"></div>
-    <div class="panel" style="text-align:center">
-      <h2 id="inputTitle">只写一个</h2>
-      <div class="muted" id="inputHint"></div>
-      <div class="field" style="max-width:460px;margin:22px auto 0">
-        <input class="huge" type="text" id="oneInput" data-testid="one-input" />
-      </div>
-      <div style="margin-top:10px"><button class="small" id="btnTrySample" data-testid="try-sample">试试示例</button></div>
-      <div class="field" id="prepareModelBox" data-testid="prepare-model-box" style="display:none;max-width:460px;margin:16px auto 0;text-align:left">
-        <label>生成文案使用的模型</label>
-        <select id="prepareModelSelect" data-testid="prepare-model"></select>
-        <div class="hint" id="prepareModelHint">先在设置里填好文本模型的地址和密钥，这里就可以选择要用哪一个。</div>
-      </div>
-      <div class="actions" style="justify-content:center">
-        <button id="btnInputBack" data-testid="input-back">← 返回选择类型</button>
-        <button class="primary big" id="btnPrepare" data-testid="prepare">✨ 帮我准备内容</button>
+<!-- 填写并生成（只填一项 + 准备内容 合并） -->
+<div class="view" id="viewWork" data-testid="view-input">
+  <div class="guide">
+    <div class="bar">
+      <div class="steps pill-steps" id="stepsWork"></div>
+      <span class="spacer"></span>
+      <div class="nav">
+        <button id="btnWorkPrev" data-testid="input-back">← 上一步</button>
+        <button class="primary" id="btnWorkNext" data-testid="work-next">下一步 →</button>
       </div>
     </div>
   </div>
-</div>
-
-<!-- 预生成内容 -->
-<div class="view" id="viewPrepared" data-testid="view-prepared">
-  <div class="wrap" style="max-width:960px">
-    <div class="steps" id="stepsPrepared"></div>
-    <div class="panel" id="preparedLoading" style="display:none"><div class="loading"><div class="spinner"></div><div id="loadingText">正在准备内容…</div><div class="hint" id="loadingHint">正在准备文字和配图</div></div></div>
-    <div class="panel" id="preparedBody">
-      <div class="row"><h2 id="preparedTitle">已准备好内容</h2><span class="spacer"></span><span class="pill sample" id="sourceTag" data-testid="source-tag"></span></div>
-      <div class="muted">下面的内容都可以直接修改。你只需要改文字，或者做选择。</div>
-
-      <div class="sec">
-        <h3><span class="num">1</span>选一版文案</h3>
-        <div class="choice-row" id="copyVersions"></div>
-      </div>
-      <div class="sec">
-        <h3><span class="num">2</span>看看文字，需要就改一改</h3>
-        <div id="copyFields"></div>
-      </div>
-      <div class="sec">
-        <h3><span class="num">3</span>选一张配图 <span class="muted" style="font-weight:400;font-size:13px">选中的图会在多个画面中重复使用，外观保持一致</span></h3>
-        <div class="img-row" id="imageCandidates" data-testid="image-candidates"></div>
-        <div class="row" style="margin-top:10px">
-          <button class="small" id="btnRegenImages" data-testid="regen-images">🔄 重新生成一批</button>
-          <button class="small" id="btnUploadImage" data-testid="upload-image">📁 上传自己的图片或片段</button>
-          <input type="file" id="imageFile" accept="image/*,video/*" style="display:none" />
+  <div class="wrap">
+    <div class="panel composer">
+      <div class="headline"><h2 id="inputTitle">只写一个</h2><span class="muted" id="inputHint"></span></div>
+      <div class="composer-line">
+        <input class="huge" type="text" id="oneInput" data-testid="one-input" aria-label="输入标题或文字" />
+        <div class="model-btn" id="modelEntry" data-testid="model-entry" role="button" tabindex="0" aria-label="选择生成使用的模型">
+          <span class="ic">🤖</span>
+          <span class="meta"><b id="modelEntryName">生成模型：示例内容</b><span id="modelEntryDesc">点击选择模型</span></span>
+          <span class="chev">▾</span>
         </div>
+        <button class="primary btn-gen" id="btnPrepare" data-testid="prepare">✨ 帮我准备内容</button>
       </div>
-      <div class="sec">
-        <h3><span class="num">4</span>选一种画面风格</h3>
-        <div class="choice-row" id="styleChoices"></div>
-      </div>
-      <div class="actions">
-        <button id="btnPreparedBack" data-testid="prepared-back">← 重新填写</button>
-        <span class="spacer"></span>
-        <button class="primary big" id="btnToFilm" data-testid="to-film">看成片效果 →</button>
+      <div style="margin-top:10px"><button class="small" id="btnTrySample" data-testid="try-sample">试试示例</button></div>
+    </div>
+
+    <div class="panel" id="resultPanel" style="display:none">
+      <div class="panel" id="preparedLoading" style="display:none;border:none;padding:20px"><div class="loading"><div class="spinner"></div><div id="loadingText">正在准备内容…</div><div class="hint" id="loadingHint">正在准备文字和配图</div></div></div>
+      <div id="preparedBody">
+        <div class="result-head"><h2 id="preparedTitle">已准备好内容</h2><span class="pill sample" id="sourceTag" data-testid="source-tag"></span><span class="spacer"></span><button class="small" id="btnRegenContent" data-testid="regen-content">🔄 重新生成内容</button></div>
+        <div class="muted" style="font-size:13px;margin-top:4px">下面的内容都可以直接修改；换模型后点「重新生成内容」即可重做。</div>
+        <div class="regen-banner" id="regenBanner" data-testid="regen-banner"></div>
+        <div class="result-grid">
+          <div class="sec">
+            <h3><span class="num">1</span>选一版文案</h3>
+            <div class="versions" id="copyVersions"></div>
+          </div>
+          <div class="sec">
+            <h3><span class="num">2</span>看看文字，需要就改一改</h3>
+            <div class="compact-fields" id="copyFields"></div>
+          </div>
+          <div class="sec">
+            <h3><span class="num">3</span>选一张配图 <span class="muted" style="font-weight:400;font-size:13px">选中的图会在多个画面中重复使用，外观保持一致</span></h3>
+            <div class="img-row" id="imageCandidates" data-testid="image-candidates"></div>
+            <div class="row" style="margin-top:10px">
+              <button class="small" id="btnRegenImages" data-testid="regen-images">🔄 重新生成一批</button>
+              <button class="small" id="btnUploadImage" data-testid="upload-image">📁 上传自己的图片或片段</button>
+              <input type="file" id="imageFile" accept="image/*,video/*" style="display:none" />
+            </div>
+          </div>
+          <div class="sec">
+            <h3><span class="num">4</span>选一种画面风格</h3>
+            <div class="choice-row" id="styleChoices"></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="btnWorkBackHome">← 返回选择类型</button>
+          <span class="spacer"></span>
+          <button class="primary big" id="btnToFilm" data-testid="to-film">看成片效果 →</button>
+        </div>
       </div>
     </div>
   </div>
@@ -412,35 +488,68 @@
   </div>
 </div>
 
-<!-- 设置 -->
+<!-- 设置：模型提供商管理 -->
 <div class="modal-bg" id="settingsModal">
-  <div class="modal">
-    <h3>设置</h3>
+  <div class="modal" style="width:720px">
+    <h3>设置 · 模型配置</h3>
     <div class="field" style="margin-top:0"><label>本地生成工具</label><div id="toolStatus" class="muted"></div><div class="hint">负责在这台电脑上把画面、配图和声音合成视频。新手不需要设置。</div></div>
     <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
-    <b>文本模型</b>
-    <div class="hint" style="margin-bottom:8px">用来预生成和改写文案、解释、朗读稿。供应商自选，不预设。</div>
-    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="llmProvider" data-testid="llm-provider" /></div><div class="field"><label>接口地址</label><input type="text" id="llmEndpoint" data-testid="llm-endpoint" /></div></div>
-    <div class="field"><label>密钥</label><input type="password" id="llmKey" data-testid="llm-key" /></div>
-    <div class="field" id="llmModelBox" data-testid="llm-model-box" style="display:none">
-      <label>选择模型</label>
-      <select id="llmModelSelect" data-testid="llm-model-select"></select>
-      <input type="text" id="llmModel" data-testid="llm-model" placeholder="也可以手动填写模型名" style="margin-top:8px" />
-      <div class="hint" id="llmModelHint">填好接口地址和密钥后，会自动列出可选模型。</div>
+    <div class="row"><b>模型提供商</b><span class="spacer"></span><button class="primary small" id="btnAddCfg" data-testid="add-provider">＋ 新增提供商</button></div>
+    <div class="hint" style="margin-bottom:8px">按提供商组织，一个提供商下可有多个模型，通过 baseUrl 自动拉取并勾选。密钥只保存在本机，不写入仓库。</div>
+    <div class="cfg-list" id="cfgList"></div>
+    <div class="hint" style="margin-top:12px">不接入 Vercel AI Gateway。没有配置时，使用内置示例内容。</div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="btnSettingsClose" data-testid="settings-close">关闭</button></div>
+  </div>
+</div>
+
+<!-- 新增/编辑提供商：baseUrl 拉取 + 勾选 -->
+<div class="modal-bg" id="cfgModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+    <h3 id="cfgTitle">新增模型提供商</h3>
+    <div class="field"><label>提供商名称</label><input type="text" id="fName" placeholder="例如：DeepSeek" /></div>
+    <div class="field"><label>类型</label><select id="fType"><option value="text">文本模型（生成文案）</option><option value="image">图片模型（生成配图）</option></select></div>
+    <div class="fetch-box">
+      <div class="fetch-bar">
+        <div class="grow field"><label>接口地址（baseUrl）</label><input type="text" id="fEndpoint" placeholder="https://api.deepseek.com/v1" /></div>
+        <div class="grow field"><label>密钥</label><input type="password" id="fKey" placeholder="用于读取模型列表与生成" /></div>
+        <button class="primary" id="btnFetch" data-testid="fetch-models">获取模型列表</button>
+      </div>
+      <div class="fetch-status muted" id="fetchStatus">填好 baseUrl 和密钥后，点「获取模型列表」。</div>
+      <div id="fetchResult"></div>
     </div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px"><button id="btnCfgCancel">取消</button><button class="primary" id="btnCfgSave">保存</button></div>
+  </div>
+</div>
+
+<!-- 已有提供商批量添加模型 -->
+<div class="modal-bg" id="batchModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="batchTitle">
+    <h3 id="batchTitle">批量添加模型</h3>
+    <div class="hint" id="batchFor"></div>
+    <div class="fetch-box" style="margin-top:12px">
+      <div class="fetch-bar">
+        <div class="grow field"><label>接口地址（baseUrl）</label><input type="text" id="bEndpoint" placeholder="https://.../v1" /></div>
+        <div class="grow field"><label>密钥</label><input type="password" id="bKey" placeholder="留空沿用已保存的密钥" /></div>
+        <button class="primary" id="btnBatchFetch">获取模型列表</button>
+      </div>
+      <div class="fetch-status muted" id="batchStatus">已带出该提供商的 baseUrl，可直接获取。</div>
+      <div id="batchResult"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="btnBatchCancel">取消</button><button class="primary" id="btnBatchSave">添加选中模型</button></div>
+  </div>
+</div>
+
+<!-- 选择生成模型 -->
+<div class="modal-bg" id="pickerModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+    <h3 id="pickTitle">选择生成模型</h3>
+    <div class="hint">文本模型用于生成文案。按提供商分组，点某个模型即可选中；换模型后点「重新生成内容」。</div>
+    <div id="pickList" style="margin-top:14px"></div>
     <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
-    <b>图片模型</b>
-    <div class="hint" style="margin-bottom:8px">用来生成配图候选（静态图片）。图片模型不是视频大模型，成片仍在本机合成。也可以不用，改用上传的图片。</div>
-    <div class="two"><div class="field"><label>供应商（自填）</label><input type="text" id="imgProvider" data-testid="img-provider" /></div><div class="field"><label>接口地址</label><input type="text" id="imgEndpoint" data-testid="img-endpoint" /></div></div>
-    <div class="field"><label>密钥</label><input type="password" id="imgKey" data-testid="img-key" /></div>
-    <div class="field" id="imgModelBox" data-testid="img-model-box" style="display:none">
-      <label>选择模型</label>
-      <select id="imgModelSelect" data-testid="img-model-select"></select>
-      <input type="text" id="imgModel" data-testid="img-model" placeholder="也可以手动填写模型名" style="margin-top:8px" />
-      <div class="hint" id="imgModelHint">填好接口地址和密钥后，会自动列出可选模型。</div>
+    <div class="row" style="justify-content:space-between">
+      <button class="primary small" id="btnPickAdd">＋ 新增模型提供商</button>
+      <div class="row"><button class="link" id="btnPickManage">管理全部配置</button><button id="btnPickClose">完成</button></div>
     </div>
-    <div class="hint">不接入 Vercel AI Gateway。密钥只保存在本机，不会写入仓库或日志。没有配置时，使用内置示例内容。</div>
-    <div class="row" style="justify-content:flex-end;margin-top:16px"><button id="btnSettingsClose" data-testid="settings-close">关闭</button><button class="primary" id="btnSettingsSave">保存</button></div>
   </div>
 </div>
 

@@ -79,6 +79,7 @@ app.post('/api/settings', (req, res) => {
     },
     toolOverrideMissing: body.toolOverrideMissing !== undefined ? !!body.toolOverrideMissing : cur.toolOverrideMissing,
   };
+  if (Array.isArray(body.providers)) next.providers = body.providers;
   // Allow clearing key with special flag
   if (body.text?.clearKey) next.text.key = '';
   if (body.image?.clearKey) next.image.key = '';
@@ -96,8 +97,8 @@ app.post('/api/models', async (req, res) => {
 
 app.post('/api/prepare', async (req, res) => {
   try {
-    const { tpl, input, seed, textModel } = req.body || {};
-    const result = await prepareContent({ tpl, input, seed, textModel });
+    const { tpl, input, seed, textModel, textProviderId } = req.body || {};
+    const result = await prepareContent({ tpl, input, seed, textModel, textProviderId });
     res.json(result);
   } catch (e) {
     res.status(400).json({ error: String(e.message || e) });

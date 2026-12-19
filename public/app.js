@@ -16,7 +16,7 @@
     return j;
   });
 
-  let settingsPublic = { text:{}, image:{}, toolOverrideMissing:false };
+  let settingsPublic = { text:{}, image:{}, providers:[], toolOverrideMissing:false };
   let toolStatus = { ok:true, message:'' };
   let lastSourceTag = '示例内容（未配置模型），可以修改';
   let isSampleContent = true;
@@ -27,101 +27,242 @@
     if (el) el.innerHTML = '<b style="color:' + (toolStatus.ok ? 'var(--ok)' : '#d14343') + '">' + esc(toolStatus.message) + '</b><div class="hint">' + esc(toolStatus.detail || '') + '</div>';
     return toolStatus;
   }
-  async function refreshSettings(){
-    settingsPublic = await api('/api/settings');
-    state.models.text = settingsPublic.text.model || '';
-    state.models.image = settingsPublic.image.model || '';
-    fillSettingsForm();
-    await Promise.all([loadSettingsModels('text'), loadSettingsModels('image')]);
-  }
-
-  function fillSettingsForm(){
-    $('#llmProvider').value = settingsPublic.text.provider || '';
-    $('#llmModel').value = settingsPublic.text.model || '';
-    $('#llmEndpoint').value = settingsPublic.text.endpoint || '';
-    $('#llmKey').value = '';
-    $('#llmKey').placeholder = settingsPublic.text.keySet ? ('已保存 ' + (settingsPublic.text.keyMasked || '')) : '未设置';
-    $('#imgProvider').value = settingsPublic.image.provider || '';
-    $('#imgModel').value = settingsPublic.image.model || '';
-    $('#imgEndpoint').value = settingsPublic.image.endpoint || '';
-    $('#imgKey').value = '';
-    $('#imgKey').placeholder = settingsPublic.image.keySet ? ('已保存 ' + (settingsPublic.image.keyMasked || '')) : '未设置';
-  }
-
-  function settingsKindEls(kind){
-    if (kind === 'image') {
-      return { endpoint: $('#imgEndpoint'), key: $('#imgKey'), box: $('#imgModelBox'), select: $('#imgModelSelect'), input: $('#imgModel'), hint: $('#imgModelHint'), saved: settingsPublic.image };
-    }
-    return { endpoint: $('#llmEndpoint'), key: $('#llmKey'), box: $('#llmModelBox'), select: $('#llmModelSelect'), input: $('#llmModel'), hint: $('#llmModelHint'), saved: settingsPublic.text };
-  }
-
-  function canListModels(kind){
-    const els = settingsKindEls(kind);
-    const hasEndpoint = !!els.endpoint.value.trim();
-    const hasKey = !!els.key.value.trim() || !!els.saved.keySet;
-    return hasEndpoint && hasKey;
-  }
-
-  function fillModelSelect(select, models, current){
-    const names = models.slice();
-    if (current && !names.includes(current)) names.unshift(current);
-    select.innerHTML = names.map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join('');
-    if (current) select.value = current;
-  }
-
-  async function loadSettingsModels(kind){
-    const els = settingsKindEls(kind);
-    if (!canListModels(kind)) {
-      els.box.style.display = 'none';
-      return;
-    }
-    els.box.style.display = 'block';
-    els.hint.textContent = '正在读取可选模型…';
-    try {
-      const result = await api('/api/models', { method:'POST', body:{ kind, endpoint: els.endpoint.value.trim(), key: els.key.value } });
-      fillModelSelect(els.select, result.models || [], els.input.value.trim() || els.saved.model || '');
-      els.input.value = els.select.value || els.input.value;
-      els.hint.textContent = '已列出 ' + (result.models || []).length + ' 个模型，也可以继续手动填写。';
-    } catch (e) {
-      els.hint.textContent = '暂时列不出模型，请手动填写模型名。' + String(e.message || e);
-    }
-  }
-
-  function bindSettingsModelWatch(kind){
-    const els = settingsKindEls(kind);
-    const reload = () => { loadSettingsModels(kind).catch(()=>{}); };
-    els.endpoint.onchange = reload;
-    els.endpoint.onblur = reload;
-    els.key.onchange = reload;
-    els.key.onblur = reload;
-    els.select.onchange = () => { els.input.value = els.select.value; };
-  }
-
-  function selectedTextModel(){
-    const box = $('#prepareModelBox');
-    if (box && box.style.display !== 'none' && $('#prepareModelSelect').value) return $('#prepareModelSelect').value;
-    return settingsPublic.text.model || '';
-  }
-
-  async function loadPrepareModels(){
-    const box = $('#prepareModelBox');
-    const select = $('#prepareModelSelect');
-    const ready = !!(settingsPublic.text.endpoint && settingsPublic.text.keySet);
-    box.style.display = ready ? 'block' : 'none';
-    if (!ready) return;
-    $('#prepareModelHint').textContent = '正在读取可选模型…';
-    try {
-      const result = await api('/api/models', { method:'POST', body:{ kind:'text' } });
-      fillModelSelect(select, result.models || [], settingsPublic.text.model || '');
-      $('#prepareModelHint').textContent = '生成文案时会使用这里选中的模型。';
-    } catch (e) {
-      fillModelSelect(select, [], settingsPublic.text.model || '');
-      $('#prepareModelHint').textContent = '暂时列不出模型，将使用设置里已保存的模型。' + String(e.message || e);
-    }
-  }
 
   const openModal = id => $('#'+id).classList.add('open');
   const closeModal = id => $('#'+id).classList.remove('open');
+
+  // ---------- 模型提供商配置 ----------
+  function defaultTextProvider(){
+    return state.providers.find(p => p.type === 'text' && p.isDefault && p.models.length)
+      || state.providers.find(p => p.type === 'text' && p.models.length) || null;
+  }
+  function ensureSelection(){
+    const valid = state.selected && state.providers.find(p => p.id === state.selected.pid && p.models.includes(state.selected.model));
+    if (valid) return;
+    const p = defaultTextProvider();
+    state.selected = p ? { pid:p.id, model:p.models[0] } : null;
+  }
+  function selectedLabel(){
+    const p = state.selected && state.providers.find(x => x.id === state.selected.pid);
+    if (!p || !state.selected.model) return null;
+    return { provider:p.name, model:state.selected.model, full:p.name + ' · ' + state.selected.model };
+  }
+  function selectedTextModel(){ return state.selected ? state.selected.model : ''; }
+  function selectedTextProviderId(){ return state.selected ? state.selected.pid : ''; }
+  function syncModelEntry(){
+    const s = selectedLabel();
+    const name = $('#modelEntryName'), desc = $('#modelEntryDesc');
+    if (name) name.textContent = '生成模型：' + (s ? s.full : '示例内容');
+    if (desc) desc.textContent = s ? (s.provider + ' 下的模型') : '点击选择模型';
+  }
+
+  async function refreshSettings(){
+    settingsPublic = await api('/api/settings');
+    state.providers = settingsPublic.providers || [];
+    ensureSelection();
+    syncModelEntry();
+    renderCfgList();
+  }
+
+  async function persistProviders(){
+    const payload = state.providers.map(p => ({
+      id:p.id, name:p.name, type:p.type, endpoint:p.endpoint, models:p.models.slice(),
+      key: p.pendingKey || '', isDefault:!!p.isDefault,
+    }));
+    settingsPublic = await api('/api/settings', { method:'POST', body:{ providers: payload } });
+    state.providers = settingsPublic.providers || [];
+    ensureSelection();
+    syncModelEntry();
+    renderCfgList();
+  }
+
+  function renderCfgList(){
+    const box = $('#cfgList');
+    if (!box) return;
+    if (!state.providers.length){
+      box.innerHTML = '<div class="empty">还没有模型提供商，点上方「新增提供商」添加。</div>';
+      return;
+    }
+    box.innerHTML = state.providers.map(p => {
+      const ic = p.type === 'text' ? '✍️' : '🖼️';
+      const tags = p.models.length
+        ? p.models.map(m => '<span class="model-tag">' + esc(m) + '<span class="x" data-del-model="' + esc(m) + '" title="移除">×</span></span>').join('')
+        : '<span class="muted" style="font-size:12px">暂无模型</span>';
+      return '<div class="cfg ' + (p.isDefault?'def':'') + '" data-pid="' + esc(p.id) + '">' +
+        '<div class="top"><div class="ic">' + ic + '</div>' +
+        '<div class="body"><div class="t"><b>' + esc(p.name) + '</b><span class="kind ' + p.type + '">' + (p.type==='text'?'文本':'图片') + '</span>' + (p.isDefault?'<span class="pill ok">默认</span>':'') + '</div>' +
+        '<div class="kv">接口：' + esc(p.endpoint || '未填') + (p.keySet ? ' · 密钥 ' + esc(p.keyMasked) : '') + '</div></div>' +
+        '<div class="ops">' + (p.isDefault?'':'<button class="small" data-act="def" data-id="' + esc(p.id) + '">设为默认</button>') +
+        '<button class="small" data-act="edit" data-id="' + esc(p.id) + '">编辑</button>' +
+        '<button class="small danger" data-act="del" data-id="' + esc(p.id) + '">删除</button></div></div>' +
+        '<div class="models">' + tags + '</div>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="small link" data-act="addmodels" data-id="' + esc(p.id) + '">＋ 批量添加模型</button></div></div>';
+    }).join('');
+    $$('#cfgList [data-act]').forEach(b => b.onclick = () => cfgAction(b.dataset.act, b.dataset.id));
+    $$('#cfgList [data-del-model]').forEach(x => x.onclick = () => delModel(x.closest('.cfg').dataset.pid, x.dataset.delModel));
+  }
+
+  function cfgAction(act, id){
+    const p = state.providers.find(x => x.id === id);
+    if (!p) return;
+    if (act === 'def'){
+      if (p.type !== 'text'){ toast('只有文本提供商能设为默认'); return; }
+      state.providers.forEach(x => { x.isDefault = x.type === 'text' ? (x.id === id) : false; });
+      persistProviders().then(() => toast('已设为默认')).catch(e => toast(String(e.message||e)));
+    } else if (act === 'edit'){ openCfgForm(p, 'settings'); }
+    else if (act === 'del'){
+      if (!confirm('删除提供商「' + p.name + '」及其下所有模型？')) return;
+      state.providers = state.providers.filter(x => x.id !== id);
+      persistProviders().then(() => toast('已删除')).catch(e => toast(String(e.message||e)));
+    } else if (act === 'addmodels'){ openBatch(id); }
+  }
+
+  function delModel(pid, model){
+    const p = state.providers.find(x => x.id === pid);
+    if (!p) return;
+    p.models = p.models.filter(m => m !== model);
+    if (state.selected && state.selected.pid === pid && state.selected.model === model) state.selected = null;
+    persistProviders().then(() => toast('已移除模型')).catch(e => toast(String(e.message||e)));
+  }
+
+  function renderChecklist(hostSel, models, checked){
+    const host = $(hostSel);
+    if (!models || !models.length){ host.innerHTML = '<div class="empty" style="padding:14px">接口没有返回可用模型</div>'; return; }
+    host.innerHTML = '<div class="chk-toolbar"><b>获取到 ' + models.length + ' 个模型</b><span class="spacer"></span>' +
+      '<button class="link" data-ck="all">全选</button><button class="link" data-ck="none">清空</button></div>' +
+      '<div class="chk-list">' + models.map(m => '<label class="chk"><input type="checkbox" value="' + esc(m) + '" ' + ((checked||[]).includes(m)?'checked':'') + ' /><span>' + esc(m) + '</span></label>').join('') + '</div>';
+    $$('[data-ck]', host).forEach(b => b.onclick = () => { const on = b.dataset.ck === 'all'; $$('input[type=checkbox]', host).forEach(c => { c.checked = on; }); });
+  }
+  function checkedIn(hostSel){ return $$('input[type=checkbox]:checked', $(hostSel)).map(c => c.value); }
+
+  let cfgEditingId = null, cfgFrom = 'settings';
+  function openCfgForm(p, from){
+    cfgEditingId = p ? p.id : null; cfgFrom = from || 'settings';
+    $('#cfgTitle').textContent = p ? '编辑模型提供商' : '新增模型提供商';
+    $('#fName').value = p ? p.name : '';
+    $('#fType').value = p ? p.type : 'text';
+    $('#fEndpoint').value = p ? p.endpoint : '';
+    $('#fKey').value = '';
+    $('#fKey').placeholder = p && p.keySet ? ('已保存 ' + (p.keyMasked || '')) : '用于读取模型列表与生成';
+    $('#fetchStatus').textContent = p ? '已带出该提供商的 baseUrl，可直接获取模型列表。' : '填好 baseUrl 和密钥后，点「获取模型列表」。';
+    $('#fetchResult').innerHTML = '';
+    closeModal(from === 'picker' ? 'pickerModal' : 'settingsModal');
+    openModal('cfgModal');
+  }
+  function backFromCfg(){
+    closeModal('cfgModal');
+    if (cfgFrom === 'picker'){ renderPicker(); openModal('pickerModal'); }
+    else { renderCfgList(); openModal('settingsModal'); }
+  }
+  $('#btnFetch').onclick = async function(){
+    const endpoint = $('#fEndpoint').value.trim(), key = $('#fKey').value.trim();
+    if (!endpoint){ toast('请先填写 baseUrl'); return; }
+    if (!key && !cfgEditingId){ toast('请填写密钥'); return; }
+    const btn = this; const old = btn.textContent;
+    btn.disabled = true; btn.innerHTML = '<span class="spinner-sm"></span>获取中…';
+    try {
+      const result = await api('/api/models', { method:'POST', body:{ endpoint, key } });
+      const existing = cfgEditingId ? (state.providers.find(x => x.id === cfgEditingId) || {}).models || [] : [];
+      renderChecklist('#fetchResult', result.models || [], existing.length ? existing : (result.models || []));
+      $('#fetchStatus').textContent = '已获取 ' + (result.models || []).length + ' 个模型，勾选需要保存的（默认全选）。';
+      toast('模型列表已返回');
+    } catch (e) {
+      $('#fetchStatus').textContent = '读取失败：' + String(e.message || e);
+    } finally {
+      btn.disabled = false; btn.textContent = old;
+    }
+  };
+  $('#btnCfgSave').onclick = async () => {
+    const name = $('#fName').value.trim();
+    if (!name){ toast('请填写提供商名称'); return; }
+    const models = checkedIn('#fetchResult');
+    if (!models.length){ toast('请先获取并勾选至少一个模型'); return; }
+    const type = $('#fType').value, endpoint = $('#fEndpoint').value.trim(), key = $('#fKey').value.trim();
+    const data = { name, type, endpoint, models };
+    let savedId;
+    if (cfgEditingId){
+      const p = state.providers.find(x => x.id === cfgEditingId);
+      Object.assign(p, data);
+      if (key) p.pendingKey = key;
+      savedId = p.id;
+    } else {
+      savedId = 'p_' + Date.now().toString(36);
+      state.providers.push(Object.assign({ id:savedId, isDefault:false, pendingKey:key }, data));
+    }
+    try {
+      await persistProviders();
+      if (cfgFrom === 'picker' && type === 'text') state.selected = { pid: savedId, model: models[0] };
+      syncModelEntry();
+      backFromCfg(); toast('已保存：' + models.length + ' 个模型');
+    } catch (e){ toast(String(e.message||e)); }
+  };
+
+  let batchTarget = null;
+  function openBatch(pid){
+    batchTarget = pid;
+    const p = state.providers.find(x => x.id === pid);
+    if (!p) return;
+    $('#batchFor').textContent = '提供商：' + p.name + '　当前已有 ' + p.models.length + ' 个模型';
+    $('#bEndpoint').value = p.endpoint || ''; $('#bKey').value = '';
+    $('#bKey').placeholder = p.keySet ? ('已保存 ' + (p.keyMasked || '')) : '用于读取模型列表';
+    $('#batchStatus').textContent = '已带出 baseUrl，点「获取模型列表」读取该提供商的模型。';
+    $('#batchResult').innerHTML = '';
+    closeModal('settingsModal'); openModal('batchModal');
+  }
+  $('#btnBatchFetch').onclick = async function(){
+    const endpoint = $('#bEndpoint').value.trim(), key = $('#bKey').value.trim();
+    if (!endpoint){ toast('请先填写 baseUrl'); return; }
+    const btn = this; const old = btn.textContent;
+    btn.disabled = true; btn.innerHTML = '<span class="spinner-sm"></span>获取中…';
+    try {
+      const result = await api('/api/models', { method:'POST', body:{ endpoint, key } });
+      const p = state.providers.find(x => x.id === batchTarget);
+      renderChecklist('#batchResult', result.models || [], (p && p.models) || []);
+      $('#batchStatus').textContent = '已获取 ' + (result.models || []).length + ' 个模型，默认勾选已有的；勾选要新增的即可。';
+    } catch (e) {
+      $('#batchStatus').textContent = '读取失败：' + String(e.message || e);
+    } finally {
+      btn.disabled = false; btn.textContent = old;
+    }
+  };
+  $('#btnBatchSave').onclick = async () => {
+    const p = state.providers.find(x => x.id === batchTarget);
+    if (!p) return;
+    const add = checkedIn('#batchResult');
+    if (!add.length){ toast('请勾选至少一个模型'); return; }
+    add.forEach(m => { if (!p.models.includes(m)) p.models.push(m); });
+    const key = $('#bKey').value.trim();
+    if (key) p.pendingKey = key;
+    try {
+      await persistProviders(); closeModal('batchModal'); renderCfgList(); openModal('settingsModal');
+      toast('已保存，共 ' + p.models.length + ' 个模型');
+    } catch (e){ toast(String(e.message||e)); }
+  };
+
+  function renderPicker(){
+    const groups = state.providers.filter(p => p.type === 'text' && p.models.length);
+    const box = $('#pickList');
+    if (!groups.length){ box.innerHTML = '<div class="empty">还没有文本模型，点下方「新增模型提供商」添加。</div>'; return; }
+    box.innerHTML = groups.map(p => {
+      const rows = p.models.map(m => {
+        const on = state.selected && state.selected.pid === p.id && state.selected.model === m;
+        return '<div class="pick ' + (on?'on':'') + '" data-pid="' + esc(p.id) + '" data-model="' + esc(m) + '" tabindex="0"><span class="ic">✍️</span><span class="meta"><b>' + esc(m) + (p.isDefault?' · 默认提供商':'') + '</b><span>' + esc(p.endpoint || '') + '</span></span><span class="check">' + (on?'✓':'') + '</span></div>';
+      }).join('');
+      return '<div class="pick-group"><div class="ghead">🏢 ' + esc(p.name) + ' <span class="pill">' + p.models.length + ' 个模型</span></div>' + rows + '</div>';
+    }).join('');
+    $$('#pickList .pick').forEach(el => {
+      const pick = () => {
+        state.selected = { pid: el.dataset.pid, model: el.dataset.model };
+        syncModelEntry(); renderPicker();
+        if (P() && P().versions && P().versions.length){
+          $('#regenBanner').style.display = 'block';
+          $('#regenBanner').textContent = '已切换到「' + selectedLabel().full + '」，点「重新生成内容」用新模型重做。';
+        }
+      };
+      el.onclick = pick; el.onkeydown = e => { if (e.key === 'Enter') pick(); };
+    });
+  }
+  function openPicker(){ ensureSelection(); renderPicker(); openModal('pickerModal'); }
 
   // ---------- 示意配图 ----------
   function art(kind, c1, c2, emoji){
@@ -245,7 +386,7 @@
   }
 
   // ---------- 状态 ----------
-  const state = { view:'home', project:null, models:{ text:'', image:'' }, seq:1, play:null, shiziLink:null };
+  const state = { view:'home', project:null, providers:[], selected:null, seq:1, play:null, shiziLink:null };
   const WB_ORIGIN = location.origin;
 
   function parseShiziQuery(){
@@ -381,17 +522,19 @@
   }
   function stepIndex(normalCur){
     if (!state.shiziLink) return normalCur;
-    if (normalCur <= 3) return 1;
-    if (normalCur === 4) return 2;
-    if (normalCur === 5) return 3;
+    if (normalCur <= 2) return 1;
+    if (normalCur === 3) return 2;
+    if (normalCur === 4) return 3;
     return 4;
   }
   function renderSteps(el, cur){
     const names = state.shiziLink
       ? ['准备内容', '看成片效果', '生成成片', '送回识字乐园']
-      : ['选类型', '只填一项', '准备内容', '看成片效果', '生成成片'];
+      : ['选类型', '填写并生成', '看成片效果', '生成成片'];
     cur = state.shiziLink ? stepIndex(cur) : cur;
-    $('#'+el).innerHTML = names.map((n,i) => { const k = i+1; return (i ? '<span class="arrow">—</span>' : '') + '<span class="s ' + (k===cur?'cur':k<cur?'done':'') + '"><span class="n">' + (k<cur?'✓':k) + '</span>' + n + '</span>'; }).join('');
+    const target = $('#'+el);
+    if (!target) return;
+    target.innerHTML = names.map((n,i) => { const k = i+1; return (i ? '<span class="arrow">—</span>' : '') + '<span class="s ' + (k===cur?'cur':k<cur?'done':'') + '"><span class="n">' + (k<cur?'✓':k) + '</span>' + n + '</span>'; }).join('');
   }
   function projectName(p){
     const n = { literacy:'识字', poem:'古诗词', pinyin:'拼音', promo:'宣传片', social:'竖屏短片' }[p.tpl];
@@ -399,32 +542,41 @@
   }
 
   // ---------- 首页 ----------
-  $$('.tpl').forEach(c => c.onclick = () => { state.project = newProject(c.dataset.tpl); renderInput(); show('viewInput'); });
+  $$('.tpl').forEach(c => c.onclick = () => { state.project = newProject(c.dataset.tpl); renderInput(); show('viewWork'); });
   $('#btnHeaderHome').onclick = () => {
     if (state.shiziLink) { returnToShizi(false); return; }
     state.project = null; refreshSettings().catch(()=>{}); refreshTool().catch(()=>{});
     show('viewHome');
   };
 
-  // ---------- 只填一项 ----------
+  // ---------- 填写并生成（合并页） ----------
   function renderInput(){
     const p = P(); const t = TPL[p.tpl];
-    renderSteps('stepsInput', 2);
+    renderSteps('stepsWork', 2);
     $('#inputTitle').textContent = t.ask;
     $('#inputHint').textContent = t.hint;
     const inp = $('#oneInput'); inp.placeholder = t.ph; inp.value = p.input;
-    loadPrepareModels().catch(()=>{});
+    syncModelEntry();
   }
   $('#btnTrySample').onclick = () => { const p = P(); p.input = TPL[p.tpl].sample; $('#oneInput').value = p.input; };
   $('#oneInput').oninput = e => { P().input = e.target.value; };
   $('#oneInput').onkeydown = e => { if(e.key === 'Enter') $('#btnPrepare').click(); };
-  $('#btnInputBack').onclick = () => { state.project = null; show('viewHome'); };
-  $('#btnPrepare').onclick = async () => {
+  $('#modelEntry').onclick = openPicker;
+  $('#modelEntry').onkeydown = e => { if (e.key === 'Enter') openPicker(); };
+  $('#btnWorkPrev').onclick = () => { state.project = null; show('viewHome'); };
+  $('#btnWorkBackHome').onclick = () => { state.project = null; show('viewHome'); };
+  $('#btnWorkNext').onclick = () => {
+    if (!P() || !P().versions || !P().versions.length){ toast('请先填写内容并点「帮我准备内容」'); return; }
+    $('#btnToFilm').click();
+  };
+
+  async function runPrepare(){
     const p = P(); p.input = $('#oneInput').value.trim();
     if(!p.input){ toast('请先写一个' + ({literacy:'字', poem:'诗题', pinyin:'拼音'}[p.tpl] || '标题')); return; }
-    show('viewPrepared');
-    renderSteps('stepsPrepared', 3);
+    $('#resultPanel').style.display = 'block';
+    renderSteps('stepsWork', 2);
     $('#preparedLoading').style.display = 'block'; $('#preparedBody').style.display = 'none';
+    $('#regenBanner').style.display = 'none';
     $('#loadingText').textContent = '正在根据「' + p.input + '」准备文字和配图…';
     try {
       const seed = (state.shiziLink && p.tpl === 'literacy') ? {
@@ -433,7 +585,7 @@
         words: state.shiziLink.words,
         sentence: state.shiziLink.sentence,
       } : undefined;
-      const result = await api('/api/prepare', { method:'POST', body:{ tpl:p.tpl, input:p.input, seed, textModel: selectedTextModel() } });
+      const result = await api('/api/prepare', { method:'POST', body:{ tpl:p.tpl, input:p.input, seed, textModel: selectedTextModel(), textProviderId: selectedTextProviderId() } });
       p.versions = result.versions;
       p.ver = 0; p.data = JSON.parse(JSON.stringify(p.versions[0].data));
       p.batch = 0; p.images = result.images;
@@ -449,10 +601,19 @@
       }
       $('#preparedLoading').style.display = 'none'; $('#preparedBody').style.display = 'block';
       renderPrepared();
+      $('#resultPanel').scrollIntoView({ behavior:'smooth', block:'nearest' });
     } catch (e) {
+      $('#preparedLoading').style.display = 'none';
+      $('#resultPanel').style.display = 'none';
       toast(String(e.message || e));
-      show('viewInput');
     }
+  }
+  $('#btnPrepare').onclick = runPrepare;
+  $('#btnRegenContent').onclick = () => {
+    const s = selectedLabel();
+    runPrepare().then(() => {
+      if (s) { const b = $('#regenBanner'); b.style.display = 'block'; b.textContent = '已用「' + s.full + '」重新生成一批新内容，可继续修改。'; }
+    });
   };
 
   // ---------- 预生成结果 ----------
@@ -461,12 +622,12 @@
   }
   function renderPrepared(){
     const p = P();
-    renderSteps('stepsPrepared', 3);
+    renderSteps('stepsWork', 2);
     $('#preparedTitle').textContent = '已根据「' + p.input + '」准备好内容';
     $('#sourceTag').textContent = sourceText();
-    $('#copyVersions').innerHTML = p.versions.map((v,i) => '<div class="choice ' + (i===p.ver?'on':'') + '" data-ver="' + i + '" data-testid="copy-ver-' + i + '"><b>' + esc(v.name) + '</b><span>' + esc(v.desc) + '</span></div>').join('');
+    $('#copyVersions').innerHTML = p.versions.map((v,i) => '<div class="ver ' + (i===p.ver?'on':'') + '" data-ver="' + i + '" data-testid="copy-ver-' + i + '"><span>' + esc(v.name) + '</span><small>' + esc(v.desc) + '</small></div>').join('');
     $$('#copyVersions [data-ver]').forEach(el => el.onclick = () => { p.ver = +el.dataset.ver; p.data = JSON.parse(JSON.stringify(p.versions[p.ver].data)); renderPrepared(); });
-    renderCopyFields($('#copyFields'), false);
+    renderCopyFields($('#copyFields'), true);
     renderImageCandidates();
     $('#styleChoices').innerHTML = STYLES.map(([k,n]) => '<div class="choice ' + (p.style===k?'on':'') + '" data-style="' + k + '" data-testid="style-' + k + '" style="min-width:110px"><div style="height:40px;border-radius:8px;background:' + STYLE_BG[k] + ';margin-bottom:6px"></div><b>' + n + '</b></div>').join('');
     $$('#styleChoices [data-style]').forEach(el => el.onclick = () => { p.style = el.dataset.style; renderPrepared(); });
@@ -527,14 +688,14 @@
     else d[key] = val;
     if(key !== 'read') d.read = undefined; // 朗读稿跟随文字更新，除非用户单独改过；简化处理：文字改动后重新生成朗读稿
   }
-  function renderCopyFields(box, compact){
+  function renderCopyFields(box, compact, live){
     const p = P();
     const unknown = p.versions[p.ver] && p.versions[p.ver].unknown;
     box.innerHTML = (unknown ? '<div class="changed" style="display:block;margin-bottom:8px">这个诗题不在示例里，下面是草稿，请核对诗句是否正确。</div>' : '')
-      + copyFieldDefs(p).map(([k, label]) => '<div class="field" style="margin-top:' + (compact?'6px':'10px') + '"><label style="font-size:' + (compact?'12px':'14px') + ';font-weight:' + (compact?'400':'600') + '">' + label + '</label><input type="text" data-copy="' + k + '" data-testid="' + (compact?'tune-':'copy-') + k + '" value="' + esc(getField(p, k)) + '" /></div>').join('');
+      + copyFieldDefs(p).map(([k, label]) => '<div class="field" style="margin-top:' + (compact?'6px':'10px') + '"><label style="font-size:' + (compact?'12px':'14px') + ';font-weight:' + (compact?'400':'600') + '">' + label + '</label><input type="text" data-copy="' + k + '" data-testid="' + (live?'tune-':'copy-') + k + '" value="' + esc(getField(p, k)) + '" /></div>').join('');
     $$('[data-copy]', box).forEach(inp => inp.oninput = () => {
       setField(p, inp.dataset.copy, inp.value);
-      if(compact){ markChanged('修改了文字'); renderFilmStageOnly(); resyncFilm(renderFilmStageOnly); }
+      if(live){ markChanged('修改了文字'); renderFilmStageOnly(); resyncFilm(renderFilmStageOnly); }
     });
   }
   function renderImageCandidates(){
@@ -561,7 +722,6 @@
       toast('已重新生成一批配图');
     } catch(e){ toast(String(e.message||e)); }
   };
-  $('#btnPreparedBack').onclick = () => { renderInput(); show('viewInput'); };
   function projectPayload(p){
     return { tpl:p.tpl, input:p.input, data:p.data, images:p.images, imageId:p.imageId, style:p.style, aspect:p.aspect,
       pace:p.pace, readOn:p.readOn, bgmOn:p.bgmOn, bgm:p.bgm, advEdits:p.advEdits || null };
@@ -728,7 +888,7 @@
   // ---------- 成片预览 ----------
   function renderFilm(){
     const p = P();
-    renderSteps('stepsFilm', 4);
+    renderSteps('stepsFilm', 3);
     const stage = $('#stage'); stage.className = 'stage ' + p.aspect;
     const land = p.aspect === 'land';
     $('#filmAspect').textContent = (land ? '横屏 16:9 · 1920×1080' : '竖屏 9:16 · 1080×1920');
@@ -841,7 +1001,7 @@
   function renderTune(){
     const p = P();
     $('#copyVerName').textContent = '当前：' + p.versions[p.ver].name;
-    renderCopyFields($('#tuneText'), true);
+    renderCopyFields($('#tuneText'), true, true);
     const all = p.images.concat([{ id:'none', name:'不用', url:null }]);
     $('#tuneImages').innerHTML = all.map(m => '<div class="m ' + ((p.imageId===m.id) || (!p.imageId && m.id==='none') ? 'on':'') + '" data-timg="' + m.id + '" data-testid="tune-img-' + m.id + '" style="' + (m.url ? 'background-image:url(\'' + m.url + '\')' : '') + '" title="' + esc(m.name) + '">' + (m.url ? '' : '不用') + '</div>').join('');
     $$('#tuneImages [data-timg]').forEach(el => el.onclick = () => { p.imageId = el.dataset.timg === 'none' ? null : el.dataset.timg; markChanged('换了配图'); renderFilm(); resyncFilm(); });
@@ -861,7 +1021,7 @@
   $('#tuneBgm').onchange = e => { P().bgmOn = e.target.checked; markChanged('调整了背景音乐'); renderFilm(); resyncFilm(); };
   $('#btnNextBgm').onclick = () => { const p = P(); p.bgm = (p.bgm + 1) % BGMS.length; p.bgmOn = true; markChanged('换了背景音乐'); renderFilm(); resyncFilm(); };
   $$('#tuneAspect button').forEach(b => b.onclick = () => { P().aspect = b.dataset.aspect; markChanged('换了画幅'); renderFilm(); resyncFilm(); });
-  $('#btnFilmBack').onclick = () => { renderPrepared(); show('viewPrepared'); };
+  $('#btnFilmBack').onclick = () => { renderPrepared(); show('viewWork'); };
 
   // ---------- 生成成片（仅确认后） ----------
   $('#btnConfirmMake').onclick = () => startMake();
@@ -873,7 +1033,7 @@
       return;
     }
     show('viewExport');
-    renderSteps('stepsExport', 5);
+    renderSteps('stepsExport', 4);
     $('#exportTitle').textContent = '正在生成成片…';
     $('#exportSub').textContent = '正在本机合成画面、朗读和背景音乐';
     $('#exportProgressBox').style.display = 'block';
@@ -956,7 +1116,7 @@
           sendHtml +
           '</div>';
         if (state.shiziLink) {
-          renderSteps('stepsExport', 5);
+          renderSteps('stepsExport', 4);
           const sendBtn = $('#btnSendShizi');
           if (sendBtn) sendBtn.onclick = async () => {
             try {
@@ -1036,23 +1196,13 @@ function renderAdvanced(){
 
   // ---------- 设置 ----------
   $('#btnSettings').onclick = async () => { await refreshSettings(); await refreshTool(); openModal('settingsModal'); };
-  bindSettingsModelWatch('text');
-  bindSettingsModelWatch('image');
   $('#btnSettingsClose').onclick = () => closeModal('settingsModal');
-  $('#btnSettingsSave').onclick = async () => {
-    try {
-      const body = {
-        text: { provider: $('#llmProvider').value.trim(), endpoint: $('#llmEndpoint').value.trim(), model: ($('#llmModel').value || $('#llmModelSelect').value).trim(), key: $('#llmKey').value },
-        image: { provider: $('#imgProvider').value.trim(), endpoint: $('#imgEndpoint').value.trim(), model: ($('#imgModel').value || $('#imgModelSelect').value).trim(), key: $('#imgKey').value }
-      };
-      settingsPublic = await api('/api/settings', { method:'POST', body });
-      state.models.text = settingsPublic.text.model || '';
-      state.models.image = settingsPublic.image.model || '';
-      closeModal('settingsModal');
-      toast('设置已保存到本机');
-      await refreshSettings();
-    } catch(e){ toast(String(e.message||e)); }
-  };
+  $('#btnAddCfg').onclick = () => openCfgForm(null, 'settings');
+  $('#btnCfgCancel').onclick = backFromCfg;
+  $('#btnBatchCancel').onclick = () => { closeModal('batchModal'); openModal('settingsModal'); };
+  $('#btnPickAdd').onclick = () => openCfgForm(null, 'picker');
+  $('#btnPickClose').onclick = () => closeModal('pickerModal');
+  $('#btnPickManage').onclick = () => { closeModal('pickerModal'); renderCfgList(); openModal('settingsModal'); };
 
   // ---------- 上传 ----------
   let uploadTarget = 'prepared';
@@ -1109,7 +1259,7 @@ function renderAdvanced(){
         if (!state.project.scenes || !state.project.scenes.length) buildScenes();
         if (session.status === 'rendered' && session.hasVideo) {
           show('viewExport');
-          renderSteps('stepsExport', 5);
+          renderSteps('stepsExport', 4);
           $('#exportTitle').textContent = '成片已保存（未送回）';
           $('#exportSub').textContent = '可以继续送回识字乐园，或返回调优后重新生成。';
           $('#exportProgressBox').style.display = 'none';
@@ -1140,7 +1290,7 @@ function renderAdvanced(){
       state.project = newProject('literacy');
       state.project.input = link.char;
       renderInput();
-      show('viewInput');
+      show('viewWork');
       toast('已带入「' + link.char + '」，点「帮我准备内容」开始');
     } catch (e) {
       console.error(e);
