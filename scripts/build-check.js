@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const required = [
+  'server/index.js',
+  'server/settings.js',
+  'server/generate.js',
+  'server/render.js',
+  'server/composition.js',
+  'server/tts.js',
+  'server/tool.js',
+  'shared/samples.js',
+  'shared/scenes.js',
+  'shared/images.js',
+  'public/index.html',
+  'public/app.js',
+];
+
+let ok = true;
+for (const f of required) {
+  const p = path.join(root, f);
+  if (!fs.existsSync(p)) {
+    console.error('MISSING', f);
+    ok = false;
+  }
+}
+// Import shared modules
+await import(pathToFileURL(path.join(root, 'shared/scenes.js')).href);
+await import(pathToFileURL(path.join(root, 'shared/samples.js')).href);
+await import(pathToFileURL(path.join(root, 'server/tool.js')).href);
+console.log(ok ? 'build-check ok' : 'build-check failed');
+process.exit(ok ? 0 : 1);
