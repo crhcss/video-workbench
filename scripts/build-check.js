@@ -18,6 +18,7 @@ const required = [
   'public/app.js',
   'start.bat',
   'scripts/fetch-tts-models.py',
+  'scripts/fetch-ffmpeg.py',
   'server/python-path.js',
 ];
 

@@ -40,20 +40,13 @@ echo [2/5] 项目依赖已安装
 
 if not exist "%~dp0node_modules\hyperframes\bin\hyperframes.mjs" call :miss_hf
 
-call :ensure_ffmpeg_path
-where ffmpeg >nul 2>nul
-if errorlevel 1 call :miss_ffmpeg
-where ffprobe >nul 2>nul
-if errorlevel 1 call :miss_ffprobe
-if not defined MISSING echo [3/5] 本机合成工具已找到：HyperFrames、FFmpeg、ffprobe
-
 call :find_python
 
 if defined PYEXE goto :havevenv
 if exist "%~dp0.venv\bin\python" goto :linuxvenv
 if exist "%~dp0.venv" goto :brokenvenv
 if not defined PYCMD goto :nopython
-echo [4/5] 还没有 Python 虚拟环境 .venv，正在创建……
+echo [3/5] 还没有 Python 虚拟环境 .venv，正在创建……
 %PYCMD% -m venv "%~dp0.venv"
 if not exist "%~dp0.venv\Scripts\python.exe" goto :venvfail
 set "PYEXE=%~dp0.venv\Scripts\python.exe"
@@ -63,26 +56,26 @@ if errorlevel 1 goto :venvbroken
 
 "%PYEXE%" -c "import sherpa_onnx, soundfile, numpy, parselmouth" >nul 2>nul
 if not errorlevel 1 goto :pyok
-echo [4/5] 朗读所需的 Python 包还没装好，正在安装 sherpa-onnx、soundfile、numpy、praat-parselmouth……
+echo [3/5] 朗读所需的 Python 包还没装好，正在安装 sherpa-onnx、soundfile、numpy、praat-parselmouth……
 "%PYEXE%" -m pip install sherpa-onnx soundfile numpy praat-parselmouth
 "%PYEXE%" -c "import sherpa_onnx, soundfile, numpy, parselmouth" >nul 2>nul
 if errorlevel 1 call :miss_pypkg
 :pyok
-if not defined MISSING echo [4/5] 朗读用的 Python 环境已就绪：.venv\Scripts\python.exe
-goto :models
+if defined PYEXE echo [3/5] 朗读用的 Python 环境已就绪：.venv\Scripts\python.exe
+goto :ffmpeg
 
 :linuxvenv
 echo [缺少] 项目里的 .venv 不是 Windows 的 Python 虚拟环境，里面只有 .venv\bin\python。
 echo         它可能是从 Linux 或 Mac 复制过来的，在 Windows 上不能用来朗读。
 echo         请删除项目里的 .venv 文件夹，安装好 Python 3 后重新双击 start.bat，脚本会重新创建。
 set "MISSING=1"
-goto :models
+goto :ffmpeg
 
 :brokenvenv
 echo [缺少] 项目里有 .venv 文件夹，但里面没有 Windows 用的 .venv\Scripts\python.exe。
 echo         请删除项目里的 .venv 文件夹，安装好 Python 3 后重新双击 start.bat，脚本会重新创建。
 set "MISSING=1"
-goto :models
+goto :ffmpeg
 
 :nopython
 echo [缺少] 没有找到 Python，也没有 .venv\Scripts\python.exe。
@@ -90,20 +83,24 @@ echo         中文朗读需要 Python 3 和项目里的 .venv 虚拟环境。
 echo         请到 https://www.python.org 安装 Python 3.10 或更新版本，安装时勾选 Add python.exe to PATH，
 echo         然后重新双击 start.bat，脚本会自动创建 .venv 并安装朗读依赖。
 set "MISSING=1"
-goto :models
+goto :ffmpeg
 
 :venvfail
 echo [缺少] 创建 Python 虚拟环境 .venv 没有成功。
 echo         请确认 Python 3 安装完整，然后在本目录打开命令行执行 python -m venv .venv 查看具体报错。
 set "MISSING=1"
-goto :models
+goto :ffmpeg
 
 :venvbroken
 echo [缺少] .venv\Scripts\python.exe 存在，但无法运行。
 echo         这个虚拟环境可能是在另一台电脑上创建的，或者 Python 已被卸载。
 echo         请删除项目里的 .venv 文件夹，安装好 Python 3 后重新双击 start.bat，脚本会重新创建。
 set "MISSING=1"
-goto :models
+goto :ffmpeg
+
+:ffmpeg
+call :ensure_ffmpeg_ready
+if not defined MISSING echo [4/5] 本机合成工具已找到：HyperFrames、FFmpeg、ffprobe
 
 :models
 if exist "%~dp0models\matcha-icefall-zh-baker\model-steps-3.onnx" if exist "%~dp0models\vocos.onnx" goto :modelsok
@@ -229,6 +226,40 @@ if %NMAJ% LSS 22 exit /b 1
 if %NMIN% LSS 19 exit /b 1
 exit /b 0
 
+:ensure_ffmpeg_ready
+call :ensure_ffmpeg_path
+where ffmpeg >nul 2>nul
+if errorlevel 1 goto :download_ffmpeg
+where ffprobe >nul 2>nul
+if errorlevel 1 goto :download_ffmpeg
+exit /b 0
+
+:download_ffmpeg
+echo [4/5] 还没有找到 FFmpeg，正在下载便携版到 tools\ffmpeg，第一次可能需要几分钟……
+if defined PYEXE goto :download_ffmpeg_venv
+if defined PYCMD goto :download_ffmpeg_sys
+echo [缺少] 没有找到 Python，所以不能自动下载 FFmpeg。
+call :miss_ffmpeg
+call :miss_ffprobe
+exit /b 0
+
+:download_ffmpeg_venv
+"%PYEXE%" "%~dp0scripts\fetch-ffmpeg.py"
+if errorlevel 1 call :miss_ffmpeg_download
+goto :recheck_ffmpeg
+
+:download_ffmpeg_sys
+%PYCMD% "%~dp0scripts\fetch-ffmpeg.py"
+if errorlevel 1 call :miss_ffmpeg_download
+
+:recheck_ffmpeg
+call :ensure_ffmpeg_path
+where ffmpeg >nul 2>nul
+if errorlevel 1 call :miss_ffmpeg
+where ffprobe >nul 2>nul
+if errorlevel 1 call :miss_ffprobe
+exit /b 0
+
 :ensure_ffmpeg_path
 where ffmpeg >nul 2>nul
 if not errorlevel 1 where ffprobe >nul 2>nul
@@ -273,13 +304,18 @@ exit /b 0
 
 :miss_ffmpeg
 echo [缺少] 没有找到 FFmpeg。本机合成视频需要 FFmpeg。
-echo         请安装 FFmpeg，并把它的 bin 目录加入系统 PATH，然后重新打开本脚本。
+echo         请检查网络后重新双击 start.bat，脚本会尝试下载便携版 FFmpeg。
 set "MISSING=1"
 exit /b 0
 
 :miss_ffprobe
-echo [缺少] 没有找到 ffprobe。它随 FFmpeg 一起安装，用于读取音频时长。
-echo         请安装完整的 FFmpeg，并把它的 bin 目录加入系统 PATH。
+echo [缺少] 没有找到 ffprobe。它随 FFmpeg 一起提供，用于读取音频时长。
+echo         请检查网络后重新双击 start.bat，脚本会尝试下载便携版 FFmpeg。
+set "MISSING=1"
+exit /b 0
+
+:miss_ffmpeg_download
+echo [缺少] 自动下载 FFmpeg 没有成功。请检查网络后重新双击 start.bat。
 set "MISSING=1"
 exit /b 0
 

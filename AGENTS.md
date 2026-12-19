@@ -69,7 +69,7 @@
 ## 重要文件
 - `package.json`：`engines.node` 要求 `>=22.19`；`volta` 固定 Node `22.24.0`
 - `README.md`：启动与朗读说明
-- `.gitignore`：忽略 `models/`、`.venv/`、`data/`、`node_modules/`
+- `.gitignore`：忽略 `models/`、`tools/`、`.venv/`、`data/`、`node_modules/`
 - `.gitattributes`：保护 `start.bat` 的原始字节
 
 ## Windows 启动要点
@@ -80,7 +80,8 @@
 - 缺少 `.venv` 时，脚本会用 `py -3` 或 `python` 创建 Windows 虚拟环境。
 - 若发现 `.venv\bin\python` 这种 Unix 虚拟环境，提示删除后重建，不要直接拿来用。
 - 缺少朗读模型时，脚本会调用 `scripts/fetch-tts-models.py` 自动下载。
-- FFmpeg 除 PATH 外，还会查找常见安装位置，例如 `C:\ffmpeg\bin`、WinGet Links、Scoop、Chocolatey。
+- 缺少 FFmpeg 时，脚本会调用 `scripts/fetch-ffmpeg.py`，把便携版放到 `tools/ffmpeg`，不改系统 PATH。
+- FFmpeg 除 PATH 外，还会查找 `tools\ffmpeg\bin` 以及常见安装位置，例如 `C:\ffmpeg\bin`、WinGet Links、Scoop、Chocolatey。
 - 启动成功后打开 `http://127.0.0.1:8787`。
 
 ## 禁止事项

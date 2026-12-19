@@ -29,7 +29,7 @@
 
 ## Windows 本机双击启动
 
-在项目根目录双击 `start.bat`。脚本会检查 Node.js（需要 22.19 或更新版本），没有安装依赖时先执行 `npm install`，再检查本机合成和朗读所需环境：HyperFrames、FFmpeg、ffprobe、Python 虚拟环境 `.venv\Scripts\python.exe`、sherpa-onnx / soundfile / numpy / praat-parselmouth，以及 `models/matcha-icefall-zh-baker/model-steps-3.onnx` 和 `models/vocos.onnx`。没有 `.venv` 时，如果电脑上有 Python 3，脚本会自动创建并安装朗读依赖。模型文件不在仓库里；如果本机还没有，脚本会自动下载到 `models/`。
+在项目根目录双击 `start.bat`。请使用当前仓库里的这份脚本，不要继续用旧拷贝。脚本会检查 Node.js（需要 22.19 或更新版本），没有安装依赖时先执行 `npm install`，再准备 Python 虚拟环境 `.venv\Scripts\python.exe` 和朗读包。没有 FFmpeg 时，脚本会把便携版下载到 `tools/ffmpeg`，只给本项目使用，不改系统 PATH。没有朗读模型时，脚本会下载到 `models/`。
 
 本机如果已经用 Volta 管理多个 Node 版本，`start.bat` 不会执行 `volta install`，也不会改全局默认 Node。项目 `package.json` 里固定了 Node 22.24.0；当前 Node 不够新时，脚本只用 `volta run --node 22.24.0` 临时启动本项目。
 

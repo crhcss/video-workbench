@@ -11,5 +11,6 @@ compositions/work-*/
 npm-debug.log*
 public/index.raw.html
 models/
+tools/
 compositions/preview/
 __pycache__/
