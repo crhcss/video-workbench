@@ -17,6 +17,9 @@ const required = [
   'shared/images.js',
   'public/index.html',
   'public/app.js',
+  'public/hosted-boot.js',
+  'public/shared/stage.js',
+  'public/assets/bgm/soft-piano.wav',
   'start.bat',
   'scripts/fetch-tts-models.py',
   'scripts/fetch-ffmpeg.py',
@@ -31,6 +34,7 @@ for (const f of required) {
     ok = false;
   }
 }
+await import(pathToFileURL(path.join(root, 'scripts/sync-public-shared.js')).href).then((mod) => mod.syncPublicShared());
 // Import shared modules
 await import(pathToFileURL(path.join(root, 'shared/scenes.js')).href);
 await import(pathToFileURL(path.join(root, 'shared/samples.js')).href);

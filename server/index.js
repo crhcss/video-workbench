@@ -18,6 +18,7 @@ import { planFilm } from './plan.js';
 import { buildStageHtml } from '../shared/stage.js';
 import { materializeBackground } from './composition.js';
 import { BGMS, TPL, STYLES, PACE_NAME, defaultRead } from '../shared/samples.js';
+import { resolveBgmFile } from './bgm-path.js';
 import { ensureTtsEnv, probeChineseTts } from './tts.js';
 import {
   upsertLinkSession,
@@ -33,6 +34,7 @@ import { literacyCoverage } from '../shared/coverage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || '0.0.0.0';
 
 ensureTtsEnv();
 fs.mkdirSync(path.join(ROOT, 'uploads'), { recursive: true });
@@ -43,6 +45,7 @@ const upload = multer({ dest: path.join(ROOT, 'uploads') });
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '12mb' }));
+app.use('/assets', express.static(path.join(ROOT, 'public', 'assets')));
 app.use('/assets', express.static(path.join(ROOT, 'assets')));
 app.use('/output', express.static(path.join(ROOT, 'output')));
 app.use('/uploads', express.static(path.join(ROOT, 'uploads')));
@@ -169,7 +172,7 @@ app.post('/api/preview', async (req, res) => {
     let bgm = null;
     if (project.bgmOn !== false) {
       const meta = BGMS[project.bgm ?? 0] || BGMS[0];
-      fs.copyFileSync(path.join(ROOT, 'assets', 'bgm', meta.file), path.join(dir, 'assets', 'bgm.wav'));
+      fs.copyFileSync(resolveBgmFile(meta.file), path.join(dir, 'assets', 'bgm.wav'));
       bgm = './assets/bgm.wav';
     }
     const html = buildStageHtml(project, { bgUrl, narrationFiles: project.readOn !== false ? narr : [], bgmFile: bgm });
@@ -290,6 +293,6 @@ app.get('/api/shizi/new-id', (_req, res) => {
   res.json({ sessionId: newSessionId() });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log('动态视频工作台 http://127.0.0.1:' + PORT);
 });

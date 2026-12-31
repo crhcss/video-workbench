@@ -9,6 +9,7 @@ import { writeComposition } from './composition.js';
 import { synthesizeChinese, ensureTtsEnv } from './tts.js';
 import { checkLocalTool } from './tool.js';
 import { ROOT } from './settings.js';
+import { resolveBgmFile } from './bgm-path.js';
 import { resolveVenvPython } from './python-path.js';
 
 const HF = path.join(ROOT, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs');
@@ -76,7 +77,7 @@ export async function startRender(project) {
       setJob(id, { progress: 45, message: '正在生成朗读…' });
 
       const bgmMeta = BGMS[project.bgm ?? 0] || BGMS[0];
-      const bgmFile = project.bgmOn !== false ? path.join(ROOT, 'assets', 'bgm', bgmMeta.file) : null;
+      const bgmFile = project.bgmOn !== false ? resolveBgmFile(bgmMeta.file) : null;
 
       setJob(id, { progress: 48, message: '正在编排画面…' });
       const comp = await writeComposition(project, workDir, { narrationFiles, bgmFile });

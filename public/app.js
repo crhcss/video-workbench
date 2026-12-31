@@ -20,11 +20,30 @@
   let toolStatus = { ok:true, message:'' };
   let lastSourceTag = '示例内容（未配置模型），可以修改';
   let isSampleContent = true;
+  let hasApi = true;
+
+  function hostedToolStatus(){
+    return {
+      ok: false,
+      message: '在线预览可以看成片效果',
+      detail: '生成带声音的成片，请在自己的电脑上打开工作台。',
+    };
+  }
+
+  function paintToolStatus(){
+    const el = $('#toolStatus');
+    if (!el) return;
+    el.innerHTML = '<b style="color:' + (toolStatus.ok ? 'var(--ok)' : '#d14343') + '">' + esc(toolStatus.message) + '</b><div class="hint">' + esc(toolStatus.detail || '') + '</div>';
+  }
 
   async function refreshTool(){
+    if (!hasApi) {
+      toolStatus = hostedToolStatus();
+      paintToolStatus();
+      return toolStatus;
+    }
     toolStatus = await api('/api/tool');
-    const el = $('#toolStatus');
-    if (el) el.innerHTML = '<b style="color:' + (toolStatus.ok ? 'var(--ok)' : '#d14343') + '">' + esc(toolStatus.message) + '</b><div class="hint">' + esc(toolStatus.detail || '') + '</div>';
+    paintToolStatus();
     return toolStatus;
   }
 
@@ -386,7 +405,7 @@
   }
 
   // ---------- 状态 ----------
-  const state = { view:'home', project:null, providers:[], selected:null, seq:1, play:null, shiziLink:null };
+  const state = { view:'home', project:null, providers:[], selected:null, seq:1, play:null, shiziLink:null, previewObjectUrl:null };
   const WB_ORIGIN = location.origin;
 
   function parseShiziQuery(){
@@ -570,6 +589,98 @@
     $('#btnToFilm').click();
   };
 
+  function applyPrepareResult(p, result){
+    p.versions = result.versions;
+    p.ver = 0; p.data = JSON.parse(JSON.stringify(p.versions[0].data));
+    p.batch = 0; p.images = result.images;
+    p.imageId = p.images[0] ? p.images[0].id : null;
+    p.style = result.defaultStyle || p.style;
+    p.aspect = result.defaultAspect || p.aspect;
+    lastSourceTag = result.sourceTag;
+    isSampleContent = !!result.isSample;
+  }
+
+  function applyHostedSeed(tpl, data, seed){
+    if (!seed || tpl !== 'literacy' || !data) return;
+    if (seed.pinyin) data.pinyin = seed.pinyin;
+    if (seed.meaning) data.meaning = seed.meaning;
+    if (Array.isArray(seed.words) && seed.words.length) data.words = seed.words.slice();
+    if (seed.sentence !== undefined) data.sentence = String(seed.sentence || '');
+  }
+
+  function localPrepare(tpl, input, seed){
+    const versions = copyVersions(tpl, input);
+    versions.forEach((version) => {
+      applyHostedSeed(tpl, version.data, seed);
+      if (window.hostedDefaultRead) version.data.read = window.hostedDefaultRead(tpl, version.data);
+    });
+    return {
+      versions,
+      images: imageSets(tpl, 0),
+      sourceTag: '示例内容（未配置模型），可以修改',
+      isSample: true,
+      defaultStyle: tpl === 'poem' ? 'ink' : 'fresh',
+      defaultAspect: TPL[tpl].aspect,
+    };
+  }
+
+  function waitForHostedStage(){
+    if (window.buildHostedStageHtml) return Promise.resolve();
+    return new Promise((resolve) => {
+      window.addEventListener('hosted-stage-ready', () => resolve(), { once: true });
+      setTimeout(resolve, 1500);
+    });
+  }
+
+  async function syncHostedPreview(p, seq){
+    await waitForHostedStage();
+    if (seq !== p.previewSeq) return false;
+    if (!window.buildHostedStageHtml) { buildScenes(p); return true; }
+    if (!p.scenes || !p.scenes.length) buildScenes(p);
+    const bgmFiles = window.hostedBgmFiles || ['soft-piano.wav', 'happy-kids.wav', 'guzheng.wav'];
+    const bgmFile = p.bgmOn !== false ? '/assets/bgm/' + bgmFiles[p.bgm ?? 0] : null;
+    const html = window.buildHostedStageHtml(p, { bgmFile });
+    if (state.previewObjectUrl) URL.revokeObjectURL(state.previewObjectUrl);
+    state.previewObjectUrl = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    p.previewUrl = state.previewObjectUrl;
+    p.previewSize = p.aspect === 'port' ? { w: 1080, h: 1920 } : { w: 1920, h: 1080 };
+    return true;
+  }
+
+  async function detectApi(){
+    try {
+      const response = await fetch('/api/health');
+      hasApi = response.ok;
+    } catch {
+      hasApi = false;
+    }
+    const pill = $('#envPill');
+    if (pill) pill.textContent = hasApi ? '本机工作台' : '在线预览';
+  }
+
+  function readHostedUpload(file){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({
+        id: 'up-' + Date.now(),
+        name: file.name || '上传文件',
+        url: reader.result,
+        src: '本地上传',
+        kind: /\.(mp4|webm|mov)$/i.test(file.name || '') ? 'video' : 'image',
+        upload: true,
+      });
+      reader.onerror = () => reject(new Error('没有读到文件'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function bootWorkbench(){
+    await detectApi();
+    if (hasApi) refreshSettings().catch(() => {});
+    refreshTool().catch(() => {});
+    bootFromShizi();
+  }
+
   async function runPrepare(){
     const p = P(); p.input = $('#oneInput').value.trim();
     if(!p.input){ toast('请先写一个' + ({literacy:'字', poem:'诗题', pinyin:'拼音'}[p.tpl] || '标题')); return; }
@@ -585,15 +696,10 @@
         words: state.shiziLink.words,
         sentence: state.shiziLink.sentence,
       } : undefined;
-      const result = await api('/api/prepare', { method:'POST', body:{ tpl:p.tpl, input:p.input, seed, textModel: selectedTextModel(), textProviderId: selectedTextProviderId() } });
-      p.versions = result.versions;
-      p.ver = 0; p.data = JSON.parse(JSON.stringify(p.versions[0].data));
-      p.batch = 0; p.images = result.images;
-      p.imageId = p.images[0] ? p.images[0].id : null;
-      p.style = result.defaultStyle || p.style;
-      p.aspect = result.defaultAspect || p.aspect;
-      lastSourceTag = result.sourceTag;
-      isSampleContent = !!result.isSample;
+      const result = hasApi
+        ? await api('/api/prepare', { method:'POST', body:{ tpl:p.tpl, input:p.input, seed, textModel: selectedTextModel(), textProviderId: selectedTextProviderId() } })
+        : localPrepare(p.tpl, p.input, seed);
+      applyPrepareResult(p, result);
       if (state.shiziLink && p.tpl === 'literacy') {
         const sentence = state.shiziLink.sentence || '';
         p.versions.forEach(v => { if (v.data) v.data.sentence = v.data.sentence || sentence; });
@@ -713,7 +819,9 @@
   $('#btnRegenImages').onclick = async () => {
     const p = P();
     try {
-      const r = await api('/api/images/regen', { method:'POST', body:{ tpl:p.tpl, input:p.input, batch:p.batch } });
+      const r = hasApi
+        ? await api('/api/images/regen', { method:'POST', body:{ tpl:p.tpl, input:p.input, batch:p.batch } })
+        : { images: imageSets(p.tpl, p.batch + 1) };
       p.batch++;
       const ups = p.images.filter(m => m.upload);
       p.images = r.images.concat(ups);
@@ -731,11 +839,12 @@
     const p = P();
     const seq = (p.previewSeq = (p.previewSeq || 0) + 1);
     try {
+      if (!hasApi) return syncHostedPreview(p, seq);
       const r = await api('/api/preview', { method:'POST', body:{ project: projectPayload(p) } });
       if (seq !== p.previewSeq) return false;
       p.scenes = r.scenes; p.previewUrl = r.url; p.previewSize = { w:r.width, h:r.height };
       return true;
-    } catch (e) { buildScenes(); return true; }
+    } catch (e) { buildScenes(); return syncHostedPreview(p, seq); }
   }
   let resyncTimer = null;
   function resyncFilm(after){
@@ -1042,6 +1151,12 @@
     $('#exportResult').innerHTML = '';
     $('#btnExportHome').style.display = 'none';
     try {
+      if (!hasApi) {
+        $('#exportTitle').textContent = '在线预览可以看成片效果';
+        $('#exportSub').textContent = '生成带声音的成片，请在自己的电脑上打开工作台。';
+        $('#exportProgressBox').style.display = 'none';
+        return;
+      }
       const tool = await refreshTool();
       if(!tool.ok){
         $('#exportTitle').textContent = '暂时不能生成';
@@ -1195,7 +1310,11 @@ function renderAdvanced(){
 
 
   // ---------- 设置 ----------
-  $('#btnSettings').onclick = async () => { await refreshSettings(); await refreshTool(); openModal('settingsModal'); };
+  $('#btnSettings').onclick = async () => {
+    if (hasApi) await refreshSettings();
+    await refreshTool();
+    openModal('settingsModal');
+  };
   $('#btnSettingsClose').onclick = () => closeModal('settingsModal');
   $('#btnAddCfg').onclick = () => openCfgForm(null, 'settings');
   $('#btnCfgCancel').onclick = backFromCfg;
@@ -1214,7 +1333,7 @@ function renderAdvanced(){
     if(!file) return;
     const fd = new FormData(); fd.append('file', file);
     try {
-      const m = await api('/api/upload', { method:'POST', body: fd });
+      const m = hasApi ? await api('/api/upload', { method:'POST', body: fd }) : await readHostedUpload(file);
       const p = P();
       p.images = [m].concat(p.images);
       p.imageId = m.id;
@@ -1228,7 +1347,9 @@ function renderAdvanced(){
   $('#btnTuneRegen').onclick = async () => {
     const p = P();
     try {
-      const r = await api('/api/images/regen', { method:'POST', body:{ tpl:p.tpl, input:p.input, batch:p.batch } });
+      const r = hasApi
+        ? await api('/api/images/regen', { method:'POST', body:{ tpl:p.tpl, input:p.input, batch:p.batch } })
+        : { images: imageSets(p.tpl, p.batch + 1) };
       p.batch++;
       const ups = p.images.filter(m => m.upload);
       p.images = r.images.concat(ups);
@@ -1299,7 +1420,5 @@ function renderAdvanced(){
     }
   }
 
-  refreshSettings().catch(()=>{});
-  refreshTool().catch(()=>{});
-  bootFromShizi();
+  bootWorkbench();
 })();
