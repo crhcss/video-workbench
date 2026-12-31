@@ -32,7 +32,7 @@
 - `public/`：工作台页面
 - `scripts/`：构建检查、朗读模型下载、Windows 便携 FFmpeg 下载
 - `tests/`：单元测试
-- `assets/bgm/`：背景音乐
+- `public/assets/bgm/`：背景音乐
 - `start.bat`：Windows 双击启动脚本
 - `models/`、`tools/`、`.venv/`、`node_modules/`、`data/`：本机运行时生成，不入库
 
